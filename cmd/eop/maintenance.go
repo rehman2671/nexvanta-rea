@@ -2,6 +2,7 @@ package main
 
 import (
 	"html/template"
+	"eop.local/s1lab/internal/hardwarecorrelation"
 	"net/http"
 	"sort"
 	"time"
@@ -27,6 +28,7 @@ type MaintenanceEvent struct {
 	Outcome string `json:"reassessment_outcome,omitempty"`
 }
 type MaintenanceTask struct {
+	HardwareOpening *hardwarecorrelation.Finding `json:"hardware_opening,omitempty"`
 	ID string `json:"id"`
 	Opening EarlyWarningSignal `json:"opening_signal"`
 	OpenedAt time.Time `json:"opened_at"`
@@ -64,7 +66,9 @@ func proposeMaintenance(d Device,v EarlyWarningSignal,now time.Time) Device {
 	for _,t:=range d.MaintenanceTasks {
 		if t.Opening.Rule==v.Rule && t.Opening.SourceClass==v.SourceClass {return d}
 	}
-	if len(d.MaintenanceTasks)>=maintenanceTaskLimit {return d}
+	legacy:=0
+	for _,t:=range d.MaintenanceTasks {if t.HardwareOpening==nil {legacy++}}
+	if legacy>=maintenanceTaskLimit || len(d.MaintenanceTasks)>=maintenanceTaskLimit+hardwareMaintenanceLimit {return d}
 	d.MaintenanceTasks=append(append([]MaintenanceTask(nil),d.MaintenanceTasks...),MaintenanceTask{ID:uuid(),Opening:v,OpenedAt:now,Stage:"proposed",History:[]MaintenanceEvent{}})
 	return d
 }
@@ -80,6 +84,7 @@ func maintenanceSignal(t MaintenanceTask,signals []EarlyWarningSignal) bool {
 // observation time plus at least six samples spanning five minutes, no gaps.
 func maintenanceReassessment(d Device,t MaintenanceTask,signals []EarlyWarningSignal,coverage []UnifiedDiagnosticCoverage,now time.Time) string {
 	if t.Stage!="awaiting_reassessment" {return "not_awaiting"}
+	if t.HardwareOpening!=nil {return hardwareMaintenanceReassessment(d,t,now)}
 	if (t.Opening.SourceClass!="native" && t.Opening.SourceClass!="synthetic") || d.Disabled || t.ActionAt==nil || t.ActionAt.IsZero() || t.ActionAt.After(now) || len(coverage)<3 {return "evidence_unavailable"}
 	at:=*t.ActionAt
 	switch t.Opening.Rule {
@@ -159,7 +164,7 @@ func applyMaintenance(s State,deviceID,taskID string,in MaintenanceRequest,now t
 }
 
 func makeMaintenanceReport(s State,deviceID string,now time.Time) MaintenanceReport {
-	r:=MaintenanceReport{AsOf:now,Status:"review_summary",Tasks:[]MaintenanceView{},Limitation:"Latched proposed tasks for four early warning rules only; capacity uses existing incident workflow. Operator-reported actions are not execution. Reassessment compares fresh same-source evidence after action; recurrence waits for a full post-action 48-hour window, pressure waits over ten minutes and requires adequate samples. No signal does not verify recovery or log completeness. No closure, automatic maintenance, real individual routing or notification. Bounded history and queue."}
+	r:=MaintenanceReport{AsOf:now,Status:"review_summary",Tasks:[]MaintenanceView{},Limitation:"Latched tasks for four early warning rules and three hardware correlation rules; capacity uses existing incident workflow. Hardware tasks preserve paired opening evidence. Hardware reassessment requires fresh post-action paired evidence; absence is unverified. Operator-reported actions are not execution. Reassessment compares fresh same-source evidence after action; recurrence waits for a full post-action 48-hour window, pressure waits over ten minutes and requires adequate samples. No signal does not verify recovery or log completeness. No closure, automatic maintenance, real individual routing or notification. Bounded history and queue."}
 	if deviceID=="" && len(s.Devices)>fleetMaxDevices {r.Status="scan_limit_exceeded";return r}
 	ids:=[]string{}
 	if deviceID!="" {ids=append(ids,deviceID)} else {for id:=range s.Devices {ids=append(ids,id)};sort.Strings(ids)}
@@ -167,10 +172,13 @@ func makeMaintenanceReport(s State,deviceID string,now time.Time) MaintenanceRep
 		d,ok:=s.Devices[id]
 		if !ok || d.ID!=id || d.Disabled || !uuidRE.MatchString(id) || len(d.MaintenanceTasks)==0 {continue}
 		signals,coverage,_:=earlyWarningSignals(d,now)
+		var hardware *hardwarecorrelation.Report
+		for _,t:=range d.MaintenanceTasks {if t.HardwareOpening!=nil {hardware=makeUnifiedDiagnostics(d,now).HardwareCorrelation;break}}
 		for _,t:=range d.MaintenanceTasks {
 			r.Total++
 			v:=MaintenanceView{DeviceID:id,Task:t,CurrentSignal:maintenanceSignal(t,signals),Reassessment:maintenanceReassessment(d,t,signals,coverage,now)}
 			switch t.Stage {case "proposed":r.Proposed++;case "assigned":r.Assigned++;case "investigating":r.Investigating++;case "awaiting_reassessment":r.Awaiting++;switch v.Reassessment {case "signal_persists":r.Persists++;case "no_current_signal_unverified":r.NoSignal++;default:r.Unavailable++}}
+			if t.HardwareOpening!=nil {v.CurrentSignal=hardwareMaintenanceCurrent(t,hardware)}
 			r.Tasks=append(r.Tasks,v)
 		}
 	}
@@ -199,7 +207,7 @@ func (a *app) readMaintenance(w http.ResponseWriter,r *http.Request)(Maintenance
 func (a *app) getMaintenance(w http.ResponseWriter,r *http.Request) {
 	if out,ok:=a.readMaintenance(w,r);ok {jsonOut(w,200,out)}
 }
-var maintenanceTemplate=template.Must(template.New("maintenance").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Preventive maintenance review</title><style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:1rem;color:#172337}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.5rem;border-bottom:1px solid #ddd}p{line-height:1.5}</style><a href="/lab/fleet-proactive-report">Fleet proactive review</a> · <a href="/lab/maintenance-tasks">JSON</a><h1>Preventive maintenance review</h1><p>{{.AsOf}} · {{.Status}}</p><p>{{.Limitation}}</p>{{if eq .Status "scan_limit_exceeded"}}<p>Scan skipped; counts unavailable.</p>{{else}}<p>Total {{.Total}} · Proposed {{.Proposed}} · Assigned {{.Assigned}} · Investigating {{.Investigating}} · Awaiting reassessment {{.Awaiting}}</p><p>Persistent {{.Persists}} · No current signal (unverified) {{.NoSignal}} · Unavailable/pending {{.Unavailable}} · Omitted {{.Omitted}}</p><table><tr><th>Endpoint / rule</th><th>Task</th><th>Evidence and next check</th><th>Reassessment</th></tr>{{range .Tasks}}<tr><td><a href="/lab/early-warnings-report/{{.DeviceID}}">{{.DeviceID}}</a> · <a href="/lab/endpoint-knowledge-report/{{.DeviceID}}">Knowledge</a><br>{{.Task.Opening.Rule}} · {{.Task.Opening.SourceClass}}</td><td>{{.Task.ID}}<br>{{.Task.Stage}} · Rev {{.Task.Revision}} · {{.Task.Assignee}}<details><summary>History</summary>{{range .Task.History}}<p>{{.At}} · {{.Action}} · {{.Disposition}} · {{.Outcome}}</p>{{end}}</details></td><td>{{.Task.Opening.Recommendation}}<br>Current signal: {{.CurrentSignal}}</td><td>{{.Reassessment}}</td></tr>{{else}}<tr><td colspan="4">No retained task; not proof of health.</td></tr>{{end}}</table>{{end}}</html>`))
+var maintenanceTemplate=template.Must(template.New("maintenance").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Preventive maintenance review</title><style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:1rem;color:#172337}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.5rem;border-bottom:1px solid #ddd}p{line-height:1.5}</style><a href="/lab/fleet-proactive-report">Fleet proactive review</a> · <a href="/lab/maintenance-tasks">JSON</a><h1>Preventive maintenance review</h1><p>{{.AsOf}} · {{.Status}}</p><p>{{.Limitation}}</p>{{if eq .Status "scan_limit_exceeded"}}<p>Scan skipped; counts unavailable.</p>{{else}}<p>Total {{.Total}} · Proposed {{.Proposed}} · Assigned {{.Assigned}} · Investigating {{.Investigating}} · Awaiting reassessment {{.Awaiting}}</p><p>Persistent {{.Persists}} · No current signal (unverified) {{.NoSignal}} · Unavailable/pending {{.Unavailable}} · Omitted {{.Omitted}}</p><table><tr><th>Endpoint / rule</th><th>Task</th><th>Evidence and next check</th><th>Reassessment</th></tr>{{range .Tasks}}<tr><td><a href="/lab/early-warnings-report/{{.DeviceID}}">{{.DeviceID}}</a> · <a href="/lab/endpoint-knowledge-report/{{.DeviceID}}">Knowledge</a><br>{{.Task.Opening.Rule}} · {{.Task.Opening.SourceClass}}</td><td>{{.Task.ID}}<br>{{.Task.Stage}} · Rev {{.Task.Revision}} · {{.Task.Assignee}}<details><summary>History</summary>{{range .Task.History}}<p>{{.At}} · {{.Action}} · {{.Disposition}} · {{.Outcome}}</p>{{end}}</details></td><td>{{.Task.Opening.Recommendation}}{{with .Task.HardwareOpening}}<p>{{.Priority}} · {{.Code}} · gap {{.GapSeconds}} seconds</p>{{range .Evidence}}<p>{{.Kind}} · {{.At}} · ref {{.Ref}} · {{.Detail}}</p>{{end}}{{end}}<br>Current signal: {{.CurrentSignal}}</td><td>{{.Reassessment}}</td></tr>{{else}}<tr><td colspan="4">No retained task; not proof of health.</td></tr>{{end}}</table>{{end}}</html>`))
 func (a *app) maintenancePage(w http.ResponseWriter,r *http.Request) {
 	if out,ok:=a.readMaintenance(w,r);ok {w.Header().Set("Content-Type","text/html; charset=utf-8");_ = maintenanceTemplate.Execute(w,out)}
 }

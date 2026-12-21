@@ -127,6 +127,7 @@ func(a *app)ingestStorageHealth(w http.ResponseWriter,r *http.Request){
  if !ok||d.Disabled||!equal(d.Fingerprint,digest(c.Raw))||now.Before(c.NotBefore)||!now.Before(c.NotAfter){fail(w,403,"device not authorized");return}
  if d.StorageHealth!=nil&&(!in.CollectedAt.After(d.StorageHealth.Snapshot.CollectedAt)||in.Source!=d.StorageHealth.Snapshot.Source){fail(w,409,"newer snapshot of same source required");return}
  d.StorageHealth=&StoredStorageHealth{in,now}
+ d=retainHardwareMaintenance(d,"storage",now)
  next:=clone(a.s.s);next.Devices[id]=d
  if a.s.save(next)!=nil{fail(w,503,"persistence unavailable");return}
  jsonOut(w,200,map[string]string{"status":"accepted"})
