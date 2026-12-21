@@ -99,6 +99,7 @@ func leaf(ca *x509.Certificate, key ed25519.PrivateKey, pub ed25519.PublicKey, c
 }
 
 type Device struct {
+	StorageHealth *StoredStorageHealth `json:"storage_health,omitempty"`
 	MaintenanceTasks []MaintenanceTask `json:"maintenance_tasks,omitempty"`
 	EarlyWarnings []EarlyWarningRecord `json:"early_warnings,omitempty"`
 	Software                *StoredSoftware      `json:"software,omitempty"`
@@ -335,6 +336,8 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		fields = []string{"device_id", "source", "collected_at", "complete", "software"}
 	case *DriverSnapshot:
 		fields = []string{"device_id", "source", "collected_at", "complete", "drivers"}
+	case *StorageHealthSnapshot:
+		fields = []string{"device_id", "source", "collected_at", "truncated", "disks"}
 	case *InventorySnapshot:
 		fields = []string{"device_id", "source", "collected_at", "process_visible_logical_cpus", "os_visible_ram_bytes", "os_volume_caller_total_bytes"}
 	case *PerformanceSnapshot:
@@ -581,6 +584,8 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/incidents", a.getIncidents)
 	m.HandleFunc("GET /lab/cohorts", a.getCohorts)
 	m.HandleFunc("GET /lab/update-associations", a.getUpdateAssociations)
+	m.HandleFunc("POST /lab/agent/storage-health", a.ingestStorageHealth)
+	m.HandleFunc("GET /lab/storage-health/{id}", a.getStorageHealth)
 	m.HandleFunc("POST /lab/agent/inventory", a.ingestInventory)
 	m.HandleFunc("GET /lab/inventory/{id}", a.getInventory)
 	m.HandleFunc("POST /lab/agent/drivers", a.ingestDrivers)
@@ -798,7 +803,7 @@ func main() {
 	log.SetFlags(0)
 	args := os.Args[1:]
 	if len(args) < 2 {
-		log.Fatal("usage: eop init LAB | serve LAB | serve-notify LAB RECEIVER | serve-ai LAB PLANNER MODEL | enroll LAB AGENT | heartbeat AGENT | run AGENT | monitor AGENT | collect-reliability AGENT | import-reliability-fixture AGENT XML | collect-application AGENT | import-application-fixture AGENT XML | collect-software AGENT | collect-drivers AGENT | collect-inventory AGENT | collect-performance AGENT | import-performance-fixture AGENT JSON")
+		log.Fatal("usage: eop init LAB | serve LAB | serve-notify LAB RECEIVER | serve-ai LAB PLANNER MODEL | enroll LAB AGENT | heartbeat AGENT | run AGENT | monitor AGENT | collect-reliability AGENT | import-reliability-fixture AGENT XML | collect-application AGENT | import-application-fixture AGENT XML | collect-software AGENT | collect-drivers AGENT | collect-inventory AGENT | collect-storage-health AGENT | collect-performance AGENT | import-performance-fixture AGENT JSON")
 	}
 	switch args[0] {
 	case "init":
@@ -897,6 +902,9 @@ func main() {
 			log.Fatal("collect-drivers AGENT")
 		}
 		must(withCollectionLock(args[1], func() error { return submitDrivers(args[1]) }))
+	case "collect-storage-health":
+		if len(args)!=2 {log.Fatal("collect-storage-health AGENT")}
+		must(withCollectionLock(args[1],func()error{return submitStorageHealth(args[1])}))
 	case "collect-inventory":
 		if len(args) != 2 {
 			log.Fatal("collect-inventory AGENT")
