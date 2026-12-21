@@ -24,7 +24,7 @@ func systemDirectory() (string, error) {
 }
 
 func collectWindowsEvents() ([]byte, error) {
-	return collectWindowsChannel("System", `*[System[TimeCreated[timediff(@SystemTime) <= 172800000] and (EventID=41 or EventID=6008 or EventID=1074 or EventID=1001 or EventID=19 or EventID=12)]]`)
+	return collectWindowsChannel("System", `*[System[TimeCreated[timediff(@SystemTime) <= 172800000] and (EventID=41 or EventID=6008 or EventID=1074 or EventID=1001 or EventID=19 or EventID=12 or (Provider[@Name='Microsoft-Windows-WHEA-Logger'] and (EventID=17 or EventID=18)) or ((Provider[@Name='disk'] or Provider[@Name='Disk']) and (EventID=7 or EventID=51 or EventID=153)))]]`)
 }
 func collectApplicationEvents() ([]byte, error) {
 	return collectWindowsChannel("Application", `*[System[TimeCreated[timediff(@SystemTime) <= 172800000] and ((Provider[@Name='Application Error'] and EventID=1000) or (Provider[@Name='Windows Error Reporting'] and EventID=1001) or (Provider[@Name='Application Hang'] and EventID=1002))]]`)

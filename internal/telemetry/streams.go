@@ -78,6 +78,10 @@ func (e *ReliabilityEvent) UnmarshalJSON(raw []byte) error {
 
 func eventKind(p string, id int) string {
 	switch {
+	case p == "Microsoft-Windows-WHEA-Logger" && (id == 17 || id == 18 || id == 19):
+		return "hardware_error_marker"
+	case (p == "disk" || p == "Disk") && (id == 7 || id == 51 || id == 153):
+		return "storage_error_marker"
 	case p == "Microsoft-Windows-Kernel-Power" && id == 41:
 		return "unclean_marker"
 	case p == "EventLog" && id == 6008:
