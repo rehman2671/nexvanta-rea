@@ -171,6 +171,7 @@ func (a *app) ingestReliability(w http.ResponseWriter, r *http.Request) {
 	updateRecovery(&d, "restart", now)
 	d = retainEarlyWarnings(d, "restart", now)
 	d = retainHardwareMaintenance(d,"system",now)
+	if err:=queueHardwareOpening(&n,a.s.s.Devices[id],d,now);err!=nil {fail(w,503,"hardware notification outbox unavailable");return}
 	n.Devices[id] = d
 	if a.s.save(n) != nil {
 		fail(w, 503, "persistence unavailable")

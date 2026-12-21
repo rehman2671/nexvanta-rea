@@ -63,7 +63,9 @@ func(a *app)ingestThermalHealth(w http.ResponseWriter,r *http.Request){
  if d.ThermalHealth!=nil&&(!in.CollectedAt.After(d.ThermalHealth.Snapshot.CollectedAt)||in.Source!=d.ThermalHealth.Snapshot.Source){fail(w,409,"newer snapshot of same source required");return}
  d.ThermalHealth=&StoredThermalHealth{in,now}
  d=retainHardwareMaintenance(d,"thermal",now)
- next:=clone(a.s.s);next.Devices[id]=d
+ next:=clone(a.s.s)
+ if err:=queueHardwareOpening(&next,a.s.s.Devices[id],d,now);err!=nil{fail(w,503,"hardware notification outbox unavailable");return}
+ next.Devices[id]=d
  if a.s.save(next)!=nil{fail(w,503,"persistence unavailable");return}
  jsonOut(w,200,map[string]string{"status":"accepted"})
 }

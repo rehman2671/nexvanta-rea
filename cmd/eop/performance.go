@@ -109,6 +109,7 @@ func (a *app) ingestPerformance(w http.ResponseWriter, r *http.Request) {
 		d = retainHardwareMaintenance(d,"performance",now)
 	}
 	n := clone(a.s.s)
+	if err:=queueHardwareOpening(&n,before,d,now);err!=nil {fail(w,503,"hardware notification outbox unavailable");return}
 	n.Devices[id] = d
 	if err := queueIncidentTransition(&n, before, d, now); err != nil {
 		fail(w, 503, "notification outbox full; transition not committed")

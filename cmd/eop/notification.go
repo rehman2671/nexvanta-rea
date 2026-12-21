@@ -124,6 +124,8 @@ func sendNotification(ctx context.Context, c *http.Client, target string, n Noti
 		body = map[string]any{"notification_id": n.ID, "incident_id": n.IncidentID, "scope": "security_review", "source": n.Source, "kind": n.Kind, "severity": n.Severity, "rule": n.Rule, "cve_id": n.SecurityCVE, "devices_with_potential_match": n.SecurityMatched, "evidence_at": n.EvidenceAt, "created_at": n.CreatedAt, "limitation": "Potential exact advisory match; vulnerability and exploitability not verified."}
 	} else if n.Rule == fleetIncidentRule {
 		body = map[string]any{"notification_id": n.ID, "incident_id": n.IncidentID, "scope": "fleet", "source": n.Source, "kind": n.Kind, "severity": n.Severity, "rule": n.Rule, "affected_devices": n.FleetAffected, "evidence_at": n.EvidenceAt, "created_at": n.CreatedAt, "limitation": "Common observed crash signature; root cause unknown. Review authorized fleet incident report."}
+	} else if isHardwareOpeningRule(n.Rule) {
+		body = map[string]any{"notification_id":n.ID,"incident_id":n.IncidentID,"maintenance_task_id":n.IncidentID,"device_id":n.DeviceID,"scope":"hardware_investigation","source":n.Source,"kind":n.Kind,"severity":n.Severity,"rule":n.Rule,"evidence_at":n.EvidenceAt,"created_at":n.CreatedAt,"limitation":"Historical correlated hardware investigation proposal; not a confirmed fault or prediction. Review current authorized maintenance evidence."}
 	} else if n.Rule != "" {
 		body = map[string]any{"notification_id": n.ID, "incident_id": n.IncidentID, "device_id": n.DeviceID, "source": n.Source, "kind": n.Kind, "severity": n.Severity, "rule": n.Rule, "evidence_at": n.EvidenceAt, "created_at": n.CreatedAt, "limitation": "Repeated diagnostic markers; root cause unknown. Review authorized diagnostic incident report."}
 	}
