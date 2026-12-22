@@ -110,12 +110,12 @@ func monitorAgent(dir string) error {
 		defer stop()
 		jobs := []monitorJob{
 			{"heartbeat", 30 * time.Second, func() error { var p Presence; return post(cl, origin+"/agent/v1/heartbeat", "", h, &p, 200) }},
-			{"software", 6 * time.Hour, func() error { return submitSoftware(dir) }},
-			{"drivers", 6 * time.Hour, func() error { return submitDrivers(dir) }},
-			{"inventory", 6 * time.Hour, func() error { return submitInventory(dir) }},
-			{"performance", 60 * time.Second, func() error { return submitPerformance(dir, "") }},
-			{"system-events", 5 * time.Minute, func() error { return submitReliability(dir, "") }},
-			{"application-events", 5 * time.Minute, func() error { return submitApplication(dir, "") }},
+			evidenceMonitorJob(cl,string(id),"software",6*time.Hour,func()error{return submitSoftware(dir)}),
+			evidenceMonitorJob(cl,string(id),"drivers",6*time.Hour,func()error{return submitDrivers(dir)}),
+			evidenceMonitorJob(cl,string(id),"inventory",6*time.Hour,func()error{return submitInventory(dir)}),
+			evidenceMonitorJob(cl,string(id),"performance",60*time.Second,func()error{return submitPerformance(dir,"")}),
+			evidenceMonitorJob(cl,string(id),"system",5*time.Minute,func()error{return submitReliability(dir,"")}),
+			evidenceMonitorJob(cl,string(id),"application",5*time.Minute,func()error{return submitApplication(dir,"")}),
 		}
 		runMonitorJobs(ctx, jobs, 15*time.Second, 2*time.Minute, func(name string, ok bool) {
 			if ok {
