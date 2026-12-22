@@ -2150,3 +2150,108 @@ At a 100-metric/minute and 10 MB/day log assumption, 100,000 endpoints yield ~16
 ## 21.4 Developer handover and change control
 
 Use DEVELOPER_HANDOVER.md for S0–S6 and first vertical slice, APPROVAL_REGISTER.md for owner decisions, tests/RELEASE_GATE_INVENTORY.csv for scoped evidence tracking, and VALIDATION.md for this revision's actual checks. Use immutable SHA-256 file manifest to detect packaging changes, not as a signature or security certification. No Git repository modification or production operation was performed. The Word master review snapshot summarizes this candidate; the canonical Markdown contains all normative detail. Promote rc1 to approved v1.0 only after signed decisions and any required changes; release implementation separately. Any divergence requires a reviewed ADR, traceability update, tests and new version.
+
+
+### Candidate branch development note — S8.6.26
+
+Unmerged PR #79: capacity history integrity and predictive warning safeguards; focused component regression passed, full acceptance blocked. See `docs/S8_6_26_CAPACITY_HISTORY_INTEGRITY.md` and `GIT_SYNC.md`. This is candidate evidence only; accepted baseline remains S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.27
+
+Unmerged PR #79: predictive incident recovery continuity now considers intervening high utilization readings in the validated current window. Focused regression passed; full acceptance blocked. See `docs/S8_6_27_PREDICTIVE_INCIDENT_LIFECYCLE_INTEGRITY.md` and `GIT_SYNC.md`. Accepted baseline remains S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.28
+
+Unmerged PR #79: capacity incident severity retains the highest observed warning level for its episode, independent of current forecast status and usage. Focused escalation/pruning regression passed; full acceptance blocked. See `docs/S8_6_28_INCIDENT_NOTIFICATION_ESCALATION_INTEGRITY.md` and `GIT_SYNC.md`. Accepted baseline remains S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.29
+
+Unmerged PR #79: V1 notification worker validates retained queue identity, size, statuses and pending retry state before sending. Invalid queue stops delivery without deleting records. Focused regression passed; full acceptance blocked. See `docs/S8_6_29_NOTIFICATION_DELIVERY_RETRY_INTEGRITY.md` and `GIT_SYNC.md`. Accepted baseline remains S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.30
+
+Unmerged PR #79: conflicting logical events cannot reuse a retained V1 notification identity. Exact logical replay preserves delivery metadata; disk-save failure/replay control passed in isolated harness. At-least-once delivery remains, full acceptance blocked. See `docs/S8_6_30_NOTIFICATION_PERSISTENCE_RECOVERY_INTEGRITY.md` and `GIT_SYNC.md`. Accepted baseline remains S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.31
+
+Unmerged PR #79: V1 notification sender enforces producer payload contract before dispatch. Invalid payload becomes terminal failed without HTTP request; independent valid notifications can proceed. Focused regression passed; full acceptance blocked. See `docs/S8_6_31_NOTIFICATION_PAYLOAD_EVIDENCE_INTEGRITY.md` and `GIT_SYNC.md`. Accepted baseline remains S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.32
+
+Unmerged PR #79: shared V1 notification producer rejects invalid payload or initial delivery state before mutating the outbox. Isolated capacity transition/temporary-file boundary control passed; full acceptance blocked. See `docs/S8_6_32_NOTIFICATION_PRODUCER_ATOMIC_TRANSITION_INTEGRITY.md` and `GIT_SYNC.md`. Accepted baseline remains S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.33
+
+Unmerged PR #79: read-only V1 notification operations JSON/HTML reports provide retained queue health, retry/predecessor eligibility and failure classification without asserting worker liveness or receipt. Focused tests passed; HTTP/full acceptance blocked. See `docs/S8_6_33_NOTIFICATION_OPERATIONS_INTELLIGENCE.md` and `GIT_SYNC.md`. Accepted baseline remains S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.34
+
+Unmerged PR #79: notification operations now provides incident/source delivery groups and identifier-free manager summary and review lanes, independent of device fleet scan eligibility. Focused tests passed; full acceptance blocked. See `docs/S8_6_34_MANAGER_NOTIFICATION_INTELLIGENCE.md` and `GIT_SYNC.md`. Accepted baseline remains S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.35
+
+Unmerged PR #79: authenticated diagnostic views now link exact retained V1 opening notification outcomes; missing record remains unknown, not failed. Focused trace validation passed; HTTP/full acceptance blocked. See `docs/S8_6_35_INCIDENT_DELIVERY_TRACEABILITY.md` and `GIT_SYNC.md`. Accepted baseline remains S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.36
+
+Unmerged PR #79: capacity incident views associate retained opening, escalation and clearance notices with episode identity and bounds; clearance matches final evidence. Missing notices are not proof of failure. Focused tests passed; full acceptance blocked. See `docs/S8_6_36_CAPACITY_INCIDENT_DELIVERY_TRACEABILITY.md` and `GIT_SYNC.md`. Accepted baseline S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.37
+
+Unmerged PR #79: authenticated fleet incident JSON associates retained opening and escalation notices with source-separated episode evidence. Opening is exact, escalation bounded; missing notice is not proof of failure. Focused tests passed; full acceptance blocked. See `docs/S8_6_37_FLEET_INCIDENT_DELIVERY_TRACEABILITY.md` and `GIT_SYNC.md`. Accepted baseline S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.38
+
+Unmerged PR #79: security incident and SLA reports associate retained opening, escalation and historical SLA notices with source/CVE and saved event evidence. Current SLA policy is not substituted for historical due times. Missing notice does not prove failure. Focused tests passed; full acceptance blocked. See `docs/S8_6_38_SECURITY_INCIDENT_SLA_DELIVERY_TRACEABILITY.md` and `GIT_SYNC.md`. Accepted baseline S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.39
+
+Unmerged PR #79: bounded unified incident delivery assessment adds domain-level associated/unassociated notices and manager review lanes without raw identifiers. Duplicate incident identity conflicts suppress associations; unavailable assessments do not imply zero issues. Focused tests passed; full acceptance blocked. See `docs/S8_6_39_UNIFIED_INCIDENT_DELIVERY_INTELLIGENCE.md` and `GIT_SYNC.md`. Accepted baseline S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.40
+
+Unmerged PR #79: unified incident delivery distinguishes missing retained incident, ambiguous identity, conflicting evidence and unverified identity for unassociated notices; reconciles counts and omits unavailable breakdowns. No raw IDs or delivery inference. Focused tests passed; full acceptance blocked. See `docs/S8_6_40_UNIFIED_DELIVERY_ASSOCIATION_DIAGNOSTICS.md` and `GIT_SYNC.md`. Accepted baseline S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.41
+
+Unmerged PR #79: V1 pending aging and eligible delay assessment with explicit lab review thresholds, unverified timing counts and manager review lanes. Aged predecessor is enqueue age, not actual blocking duration. Focused tests passed; full acceptance blocked. See `docs/S8_6_41_DELIVERY_BOTTLENECK_AGING_INTELLIGENCE.md` and `GIT_SYNC.md`. Accepted baseline S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.42
+
+Unmerged PR #79: read-only V1 notification recovery guidance distinguishes payload/state review, terminal and exhausted retries, bottlenecks and normal processing. No resend or remediation; aggregate contains no raw identifiers. Focused tests passed; full acceptance blocked. See `docs/S8_6_42_NOTIFICATION_RECOVERY_INTELLIGENCE.md` and `GIT_SYNC.md`. Accepted baseline S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.43
+
+Unmerged PR #79: read-only V1 dependency diagnostics follow worker incident-ID queue ordering with snapshot-local head/previous positions and source comparison, including malformed pending blockers. Manager counts contain no identifiers. No resend or ordering bypass. Focused tests passed; full acceptance blocked. See `docs/S8_6_43_NOTIFICATION_PREDECESSOR_DEPENDENCY_INTELLIGENCE.md` and `GIT_SYNC.md`. Accepted baseline S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.44
+
+Unmerged PR #79: V1 recovery priority report ranks retained blocking heads with review evidence before independent and dependent review records, then observe-only blockers. Deterministic top-20 administrator list, complete candidate counts and identifier-free manager summary. Review order does not change dispatch or authorize replay. Focused tests passed; full acceptance blocked. See `docs/S8_6_44_NOTIFICATION_RECOVERY_PRIORITY_INTELLIGENCE.md` and `GIT_SYNC.md`. Accepted baseline S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.45
+
+Unmerged PR #79: authenticated V1 recovery evidence workbench consolidates priority record, blocker and bounded follower details from one snapshot, with no raw identifiers or automatic repair. Focused tests passed; full acceptance blocked. See `docs/S8_6_45_NOTIFICATION_RECOVERY_EVIDENCE_WORKBENCH.md` and `GIT_SYNC.md`. Accepted baseline S8.6.2, schema 18, production NO-GO.
+
+
+### Candidate branch development note — S8.6.46
+
+Unmerged PR #79: bounded V1 recovery evidence preview selects review-required followers before observation-only followers; displays selected records in retained order and reports review shown/omitted counts. No dispatch or state change. Focused tests passed; full acceptance blocked. See `docs/S8_6_46_NOTIFICATION_RECOVERY_EVIDENCE_COVERAGE.md` and `GIT_SYNC.md`. Accepted baseline S8.6.2, schema 18, production NO-GO.

@@ -110,6 +110,15 @@ func makeChangeReport(id string, sys *StoredReliability, app *StoredApplication,
 		}
 		return r
 	}
+	// Invalid System evidence cannot support update markers in either channel.
+	b := correlateBoots(s.Events, t, now, s.Truncated)
+	if b.Status == "invalid_event_evidence" {
+		r.SystemStatus = b.Status
+		if r.ApplicationStatus == "eligible_snapshot" {
+			r.ApplicationStatus = "system_snapshot_ineligible"
+		}
+		return r
+	}
 	for _, e := range orderedEvents(s.Events) {
 		if eventKind(e.Provider, e.EventID) == "update_marker" && !e.At.After(t) && !e.At.Before(t.Add(-48*time.Hour)) {
 			r.UpdateMarkers = append(r.UpdateMarkers, e)
@@ -123,7 +132,6 @@ func makeChangeReport(id string, sys *StoredReliability, app *StoredApplication,
 	}
 	// Use only unambiguous boot candidates; any unmatched selected failure marker
 	// suppresses system links. Other eligible application observations are independent.
-	b := correlateBoots(s.Events, t, now, s.Truncated)
 	if b.Status == "candidate_associations" && len(b.Unassigned) == 0 {
 		for _, c := range b.Candidates {
 			if c.Classification != "bugcheck_associated" && c.Classification != "unclean_associated" {
@@ -162,6 +170,10 @@ func makeChangeReport(id string, sys *StoredReliability, app *StoredApplication,
 	}
 	if !((s.Source == sourceFixture && a.Source == sourceFixture) || (s.Source == sourceWindows && a.Source == sourceApplication)) {
 		r.ApplicationStatus = "mixed_or_unsupported_sources"
+		return r
+	}
+	if !applicationEvidenceValid(a) {
+		r.ApplicationStatus = "invalid_event_evidence"
 		return r
 	}
 	delta := a.CollectedAt.Sub(t)

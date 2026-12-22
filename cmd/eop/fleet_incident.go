@@ -86,6 +86,7 @@ type FleetIncidentView struct {
 	FleetIncident
 	EvidenceState string `json:"evidence_state"`
 	Current *FleetGroup `json:"current_qualifying_observation,omitempty"`
+	Delivery *FleetDeliveryTrace `json:"notification_delivery,omitempty"`
 }
 type FleetIncidentReport struct {
 	AsOf time.Time `json:"as_of"`
@@ -97,6 +98,10 @@ type FleetIncidentReport struct {
 }
 
 func makeFleetIncidentReport(n State, now time.Time) FleetIncidentReport {
+	return makeFleetIncidentReportWithDelivery(n, now, nil)
+}
+
+func makeFleetIncidentReportWithDelivery(n State, now time.Time, delivery *diagnosticDeliveryIndex) FleetIncidentReport {
 	r := scanFleetReport(n.Devices, now, 0)
 	out := FleetIncidentReport{AsOf:now, CurrentScanStatus:r.Status, Coverage:r.Coverage, LastEvaluation:n.FleetEvaluation, Incidents:[]FleetIncidentView{}, Limitation:"One latched open incident per source and exact signature; last qualifying and peak counts are historical, not current impact. Absence of a current qualifying cluster does not prove recovery. Severity is a provisional count threshold and never automatically decreases. No common cause, verified regression, fleet closure or automatic remediation. Reports include bounded device ID samples only."}
 	current := map[fleetKey]FleetGroup{}
@@ -108,6 +113,7 @@ func makeFleetIncidentReport(n State, now time.Time) FleetIncidentReport {
 			row.EvidenceState = "currently_supported"
 			row.Current = &g
 		}
+		if delivery != nil { trace := delivery.fleetTrace(v, now); row.Delivery = &trace }
 		out.Incidents = append(out.Incidents,row)
 	}
 	return out
@@ -116,7 +122,7 @@ func makeFleetIncidentReport(n State, now time.Time) FleetIncidentReport {
 func (a *app) getFleetIncidents(w http.ResponseWriter, r *http.Request) {
 	if !a.admin(w,r) { return }
 	a.s.mu.Lock()
-	out := makeFleetIncidentReport(a.s.s,time.Now().UTC())
+	out := makeFleetIncidentReportWithDelivery(a.s.s,time.Now().UTC(),newDiagnosticDeliveryIndex(a.s.s.Notifications))
 	a.s.mu.Unlock()
 	jsonOut(w,200,out)
 }

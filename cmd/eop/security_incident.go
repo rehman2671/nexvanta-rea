@@ -94,6 +94,7 @@ type SecurityIncidentView struct {
 	SecurityIncident
 	EvidenceState string `json:"evidence_state"`
 	Current *SecurityObservation `json:"current_positive_observation,omitempty"`
+	Delivery *SecurityDeliveryTrace `json:"notification_delivery,omitempty"`
 }
 type SecurityIncidentSource struct {
 	Source string `json:"source"`
@@ -116,6 +117,10 @@ func makeSecurityIncidentReport(s State,now time.Time) SecurityIncidentReport {
 }
 
 func securityIncidentReportFromPriorities(s State,r SecurityPriorityReport,now time.Time) SecurityIncidentReport {
+	return securityIncidentReportWithDelivery(s,r,now,nil)
+}
+
+func securityIncidentReportWithDelivery(s State,r SecurityPriorityReport,now time.Time,delivery *diagnosticDeliveryIndex) SecurityIncidentReport {
 	out:=SecurityIncidentReport{AsOf:now,AssessmentStatus:r.Status,Coverage:r.Coverage,Sources:[]SecurityIncidentSource{},LastEvaluation:s.SecurityEvaluation,Incidents:[]SecurityIncidentView{},Limitation:"Latched review incidents, not confirmed vulnerabilities or active exploitation. Opening, last qualifying and peak counts are historical. No match, lower priority or unavailable evidence does not prove patching or resolution. No automatic downgrade, closure, recurrence or remediation."}
 	sources:=map[string]SecurityPrioritySource{}
 	current:=map[securityIncidentKey]SecurityObservation{}
@@ -133,6 +138,7 @@ func securityIncidentReportFromPriorities(s State,r SecurityPriorityReport,now t
 			row.EvidenceState="positive_match_priority_not_qualifying"
 			if securityIncidentSeverity(obs.Priority)!="" { row.EvidenceState="currently_supported" }
 		}
+		if delivery!=nil { trace:=delivery.securityTrace(v,now);row.Delivery=&trace }
 		out.Incidents=append(out.Incidents,row)
 	}
 	return out
@@ -140,7 +146,8 @@ func securityIncidentReportFromPriorities(s State,r SecurityPriorityReport,now t
 func (a *app) getSecurityIncidents(w http.ResponseWriter,r *http.Request) {
 	if !a.admin(w,r) { return }
 	a.s.mu.Lock()
-	out:=makeSecurityIncidentReport(a.s.s,time.Now().UTC())
+	now:=time.Now().UTC()
+	out:=securityIncidentReportWithDelivery(a.s.s,makeSecurityPriorities(a.s.s,now),now,newDiagnosticDeliveryIndex(a.s.s.Notifications))
 	a.s.mu.Unlock()
 	jsonOut(w,200,out)
 }

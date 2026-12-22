@@ -126,6 +126,14 @@ func makeApplicationReport(id string, s *StoredApplication, now time.Time) Appli
 	}
 	r.Source = s.Snapshot.Source
 	r.CollectedAt = s.Snapshot.CollectedAt
+	if s.Snapshot.DeviceID != id {
+		r.Status = "identity_mismatch"
+		return r
+	}
+	if !applicationEvidenceValid(s.Snapshot) {
+		r.Status = "invalid_event_evidence"
+		return r
+	}
 	r.Status = "recent_snapshot"
 	if s.Snapshot.Truncated {
 		r.Status = "incomplete_snapshot"

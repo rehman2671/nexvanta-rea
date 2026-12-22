@@ -37,6 +37,7 @@ type SecuritySLAIncident struct {
 	AgeSeconds int64 `json:"age_seconds"`
 	Status string `json:"status"`
 	Deadlines []SecuritySLADeadline `json:"deadlines"`
+	Delivery *SecurityDeliveryTrace `json:"notification_delivery,omitempty"`
 }
 
 type SecuritySLAReport struct {
@@ -102,10 +103,15 @@ func makeSecuritySLAIncident(v SecurityIncident,now time.Time) SecuritySLAIncide
 }
 
 func makeSecuritySLAReport(s State,now time.Time) SecuritySLAReport {
+	return makeSecuritySLAReportWithDelivery(s,now,nil)
+}
+
+func makeSecuritySLAReportWithDelivery(s State,now time.Time,delivery *diagnosticDeliveryIndex) SecuritySLAReport {
 	r:=SecuritySLAReport{AsOf:now,Incidents:[]SecuritySLAIncident{},Limitation:"Provisional elapsed-time lab policy, not contractual SLA or evidence of current vulnerability. High: 1h acknowledgement, 4h assignment, 24h unresolved; warning: 4h, 12h, 72h. All deadlines measured from opening using current latched severity, including after escalation. No business calendar, pause, verified closure or human delivery guarantee. One queued escalation per milestone per incident; completed milestones are not newly escalated."}
 	for _,v:=range s.SecurityIncidents {
 		if v.Status!="open" { continue }
 		row:=makeSecuritySLAIncident(v,now)
+		if delivery!=nil { trace:=delivery.securityTrace(v,now);row.Delivery=&trace }
 		r.Open++
 		if row.Status=="overdue" { r.Overdue++ }
 		for _,d:=range row.Deadlines { if d.Status=="overdue" && d.EscalatedAt==nil { r.Unqueued++ } }
@@ -173,17 +179,17 @@ func runSecuritySLAWorker(ctx context.Context,s *store) {
 func (a *app) getSecuritySLA(w http.ResponseWriter,r *http.Request) {
 	if !a.admin(w,r) { return }
 	a.s.mu.Lock()
-	out:=makeSecuritySLAReport(a.s.s,time.Now().UTC())
+	out:=makeSecuritySLAReportWithDelivery(a.s.s,time.Now().UTC(),newDiagnosticDeliveryIndex(a.s.s.Notifications))
 	a.s.mu.Unlock()
 	jsonOut(w,200,out)
 }
 
-var securitySLATemplate=template.Must(template.New("security-sla").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Security SLA review</title><style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:1rem;color:#172337}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.5rem;border-bottom:1px solid #ddd}th{background:#e8edf4}p{line-height:1.5}.scroll{overflow:auto}</style><a href="/lab/security-incidents-report">Security workbench</a> · <a href="/lab/security-sla">JSON</a> · <a href="/lab/notifications">Notification records</a><h1>Security SLA review</h1><p>{{.AsOf}} UTC · Open {{.Open}} · Overdue incidents {{.Overdue}} · Unqueued overdue milestones {{.Unqueued}}</p><p>{{.Limitation}}</p><div class="scroll"><table><tr><th>Incident / source</th><th>Severity / stage</th><th>Age (seconds)</th><th>Milestones</th></tr>{{range .Incidents}}<tr><td>{{.CVE}}<br>{{.Source}}<br><a href="/lab/security-incidents/{{.ID}}/knowledge">Review guidance</a></td><td>{{.Severity}} / {{.Stage}}</td><td>{{.AgeSeconds}}</td><td>{{.Status}}{{range .Deadlines}}<p>{{.Kind}}: {{.Status}} · Due {{.DueAt}}{{with .EscalatedAt}} · Queued {{.}}{{end}}</p>{{end}}</td></tr>{{else}}<tr><td colspan="4">No open security review incidents. Not proof of safety.</td></tr>{{end}}</table></div></html>`))
+var securitySLATemplate=template.Must(template.New("security-sla").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Security SLA review</title><style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:1rem;color:#172337}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.5rem;border-bottom:1px solid #ddd}th{background:#e8edf4}p{line-height:1.5}.scroll{overflow:auto}</style><a href="/lab/security-incidents-report">Security workbench</a> · <a href="/lab/security-sla">JSON</a> · <a href="/lab/notifications">Notification records</a><h1>Security SLA review</h1><p>{{.AsOf}} UTC · Open {{.Open}} · Overdue incidents {{.Overdue}} · Unqueued overdue milestones {{.Unqueued}}</p><p>{{.Limitation}} Retained delivery is not human receipt; historical due time can differ from the current SLA deadline.</p><div class="scroll"><table><tr><th>Incident / source</th><th>Severity / stage</th><th>Age (seconds)</th><th>Milestones</th><th>Retained notification delivery</th></tr>{{range .Incidents}}<tr><td>{{.CVE}}<br>{{.Source}}<br><a href="/lab/security-incidents/{{.ID}}/knowledge">Review guidance</a></td><td>{{.Severity}} / {{.Stage}}</td><td>{{.AgeSeconds}}</td><td>{{.Status}}{{range .Deadlines}}<p>{{.Kind}}: {{.Status}} · Due {{.DueAt}}{{with .EscalatedAt}} · Queued {{.}}{{end}}</p>{{end}}</td><td>{{with .Delivery}}{{.Status}}{{range .Events}}<p>{{.Kind}} · {{.Status}} · Attempts {{.Attempts}}{{with .ResultClass}} · {{.}}{{end}}{{with .DueAt}} · Historical due {{.}}{{end}}{{with .NextAttempt}} · Eligible {{.}}{{end}}</p>{{end}}{{else}}Not assessed{{end}}</td></tr>{{else}}<tr><td colspan="5">No open security review incidents. Not proof of safety.</td></tr>{{end}}</table></div></html>`))
 
 func (a *app) securitySLAPage(w http.ResponseWriter,r *http.Request) {
 	if !a.admin(w,r) { return }
 	a.s.mu.Lock()
-	out:=makeSecuritySLAReport(a.s.s,time.Now().UTC())
+	out:=makeSecuritySLAReportWithDelivery(a.s.s,time.Now().UTC(),newDiagnosticDeliveryIndex(a.s.s.Notifications))
 	a.s.mu.Unlock()
 	w.Header().Set("Content-Type","text/html; charset=utf-8")
 	_ = securitySLATemplate.Execute(w,out)

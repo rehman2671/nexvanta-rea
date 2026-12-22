@@ -23,10 +23,13 @@ func mergeCapacityHistory(old, incoming []PerformanceSample, now time.Time) ([]P
 	seen := map[int64]PerformanceSample{}
 	for _, group := range [][]PerformanceSample{old, incoming} {
 		for _, p := range group {
+			if p.At.IsZero() {
+				return nil, errors.New("invalid observation timestamp")
+			}
 			if p.At.Before(now.Add(-capacityRetention)) {
 				continue
 			}
-			if p.At.IsZero() || p.At.After(now.Add(2*time.Minute)) || p.Disk < 0 || p.Disk > 10000 {
+			if p.At.After(now.Add(2*time.Minute)) || p.CPU < 0 || p.CPU > 10000 || p.RAM < 0 || p.RAM > 10000 || p.Disk < 0 || p.Disk > 10000 {
 				return nil, errors.New("invalid observation")
 			}
 			k := p.At.UnixNano()
@@ -70,10 +73,15 @@ type CapacityReport struct {
 
 func capacityForecast(id string, p *StoredPerformance, history []PerformanceSample, now time.Time) CapacityReport {
 	out := CapacityReport{DeviceID: id, Status: "insufficient_data", Reason: "no current observation", ThresholdBP: capacityThreshold, Limitation: "Conditional linear estimate, not a calibrated prediction. OS-volume identity and total capacity changes are not tracked; disk usage is not physical disk health. No external notification or remediation. Historical points are latest per UTC hour, not hourly averages."}
-	if p == nil || p.Snapshot.DeviceID != id || len(p.Snapshot.Samples) == 0 {
+	if p == nil || p.Snapshot.DeviceID != id {
 		return out
 	}
 	out.Source = p.Snapshot.Source
+	if validatePerformance(p.Snapshot, p.Snapshot.CollectedAt) != nil {
+		out.Status = "invalid_resource_evidence"
+		out.Reason = "invalid retained performance snapshot"
+		return out
+	}
 	latest := p.Snapshot.Samples[len(p.Snapshot.Samples)-1]
 	if latest.At.After(now) || now.Sub(latest.At) > 2*time.Minute || p.Snapshot.CollectedAt.After(now) {
 		out.Status = "stale_or_future"
@@ -81,7 +89,7 @@ func capacityForecast(id string, p *StoredPerformance, history []PerformanceSamp
 		return out
 	}
 	out.CurrentBP = &latest.Disk
-	h, err := mergeCapacityHistory(history, []PerformanceSample{latest}, now)
+	h, err := mergeCapacityHistory(history, p.Snapshot.Samples, now)
 	if err != nil || len(h) == 0 || !h[len(h)-1].At.Equal(latest.At) {
 		out.Status = "invalid_history"
 		out.Reason = "history inconsistent with latest sample"

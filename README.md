@@ -1,3 +1,266 @@
+# Current milestone — S8.6.46 notification recovery evidence coverage (candidate)
+
+Stacked on unmerged PR #79. Review-required followers prioritized within five-record evidence preview; omitted review counts explicit. Three focused race functions and 17 named subtests passed. Full integration unexecuted. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_46_NOTIFICATION_RECOVERY_EVIDENCE_COVERAGE.md`.
+
+---
+
+# Current milestone — S8.6.45 notification recovery evidence workbench (candidate)
+
+Stacked on unmerged PR #79. Read-only same-snapshot priority evidence, blocking heads and bounded follower details added to administrator reports. Two focused race test functions and 12 named subtests passed; integration unexecuted. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_45_NOTIFICATION_RECOVERY_EVIDENCE_WORKBENCH.md`.
+
+---
+
+# Current milestone — S8.6.44 notification recovery priority intelligence (candidate)
+
+Stacked on unmerged PR #79. Read-only recovery ranking by dependency impact, recovery category and timing, with top-20 drill-down and aggregate manager counts. Six focused race functions and 28 named subtests passed; full integration unexecuted. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_44_NOTIFICATION_RECOVERY_PRIORITY_INTELLIGENCE.md`.
+
+---
+
+# Current milestone — S8.6.43 notification predecessor dependency intelligence (candidate)
+
+Stacked on unmerged PR #79. Snapshot-local dependency head/previous positions, recovery and source comparison, aggregate manager bottlenecks added. Four focused race functions passed; integration unexecuted. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_43_NOTIFICATION_PREDECESSOR_DEPENDENCY_INTELLIGENCE.md`.
+
+---
+
+# Current milestone — S8.6.42 notification recovery intelligence (candidate)
+
+Stacked on unmerged PR #79. Failure-specific read-only recovery guidance and primary notice categories added to administrator and manager reports. Two focused race functions passed; integration unexecuted. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_42_NOTIFICATION_RECOVERY_INTELLIGENCE.md`.
+
+---
+
+# Current milestone — S8.6.41 delivery bottleneck and aging intelligence (candidate)
+
+Stacked on unmerged PR #79. Pending aging, overdue eligibility and manager review guidance added. Two focused race functions passed; integration unexecuted. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_41_DELIVERY_BOTTLENECK_AGING_INTELLIGENCE.md`.
+
+---
+
+# Current milestone — S8.6.40 unified delivery association diagnostics (candidate)
+
+Stacked on unmerged PR #79. Unassociated notification reason breakdown and count reconciliation added to manager JSON/HTML. Eight focused race functions passed; integration unexecuted. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_40_UNIFIED_DELIVERY_ASSOCIATION_DIAGNOSTICS.md`.
+
+---
+
+# Current milestone — S8.6.39 unified incident delivery intelligence (candidate)
+
+Stacked on unmerged PR #79. Cross-domain retained delivery association and manager review implemented. Seven focused race functions passed; full integration unexecuted. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_39_UNIFIED_INCIDENT_DELIVERY_INTELLIGENCE.md`.
+
+---
+
+# Current milestone — S8.6.38 security incident and SLA delivery traceability (candidate)
+
+Stacked on unmerged PR #79. Security review and SLA retained delivery traces added to authenticated JSON/HTML; six focused race functions passed. HTTP integration unexecuted. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_38_SECURITY_INCIDENT_SLA_DELIVERY_TRACEABILITY.md`.
+
+---
+
+# Current milestone — S8.6.37 fleet incident delivery traceability (candidate)
+
+Stacked on unmerged PR #79. Fleet opening/escalation delivery traces added to authenticated JSON; manager navigation linked. Five focused race functions passed; HTTP integration unexecuted. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_37_FLEET_INCIDENT_DELIVERY_TRACEABILITY.md`.
+
+---
+
+# Current milestone — S8.6.36 capacity incident delivery traceability (candidate)
+
+Stacked on unmerged PR #79. Capacity opening/escalation/clearance retained delivery traces added; four focused race functions passed. HTTP integration not executed. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_36_CAPACITY_INCIDENT_DELIVERY_TRACEABILITY.md`.
+
+---
+
+# Current milestone — S8.6.35 diagnostic incident delivery traceability (candidate)
+
+Stacked on unmerged PR #79. Diagnostic JSON/HTML now associates retained opening notice outcomes with exact incident and source evidence. Three focused race functions passed; HTTP integration unexecuted. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_35_INCIDENT_DELIVERY_TRACEABILITY.md`.
+
+---
+
+# Current milestone — S8.6.34 manager notification intelligence (candidate)
+
+Stacked on unmerged PR #79. Incident/source delivery groups, manager summary and review lanes added. Two focused race test functions passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_34_MANAGER_NOTIFICATION_INTELLIGENCE.md`.
+
+---
+
+# Current milestone — S8.6.33 notification operations intelligence (candidate)
+
+Stacked on unmerged PR #79. Administrator-only V1 notification operations JSON/HTML reports added, with queue integrity, eligibility and failure review. Seventeen focused race functions passed; HTTP integration not executed. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_33_NOTIFICATION_OPERATIONS_INTELLIGENCE.md`.
+
+---
+
+# Current milestone — S8.6.32 notification producer and atomic transition integrity (candidate)
+
+Stacked on unmerged PR #79. V1 notification append rejects malformed new events and invalid initial retry state before queue mutation. Fifteen focused race functions passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_32_NOTIFICATION_PRODUCER_ATOMIC_TRANSITION_INTEGRITY.md`.
+
+---
+
+# Current milestone — S8.6.31 notification payload and evidence integrity (candidate)
+
+Stacked on unmerged PR #79. V1 sender rejects malformed producer payloads before HTTP dispatch, records terminal failure and continues independent valid delivery. Thirteen focused race test functions passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_31_NOTIFICATION_PAYLOAD_EVIDENCE_INTEGRITY.md`.
+
+---
+
+# Current milestone — S8.6.30 notification persistence and recovery integrity (candidate)
+
+Stacked on unmerged PR #79. Conflicting retained notification IDs rejected; isolated disk-save failure/replay control and 11 focused race test functions passed. Full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_30_NOTIFICATION_PERSISTENCE_RECOVERY_INTEGRITY.md`.
+
+---
+
+# Current milestone — S8.6.29 notification delivery and retry integrity (candidate)
+
+Stacked on unmerged PR #79. V1 retained queue validation before dispatch; nine focused race test functions passed. Full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_29_NOTIFICATION_DELIVERY_RETRY_INTEGRITY.md`.
+
+---
+
+# Current milestone — S8.6.28 incident notification escalation integrity (candidate)
+
+Stacked on unmerged PR #79. Capacity episode peak severity prevents repeated escalation after delivered notification pruning; seven focused race test functions passed. Full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_28_INCIDENT_NOTIFICATION_ESCALATION_INTEGRITY.md`.
+
+---
+
+# Current milestone — S8.6.27 predictive incident recovery continuity (candidate)
+
+Stacked on unmerged PR #79. Intervening high samples now restart warning-clearance recovery; six focused race test functions passed. Full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_27_PREDICTIVE_INCIDENT_LIFECYCLE_INTEGRITY.md`.
+
+---
+
+# Current milestone — S8.6.26 capacity history integrity (candidate)
+
+Stacked on unmerged PR #79. Retained capacity history validation and full current-window conflict checks added; five focused race tests passed. Full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_26_CAPACITY_HISTORY_INTEGRITY.md`.
+
+---
+
+# Current milestone — S8.6.25 resource evidence integrity (candidate)
+
+Stacked on unmerged PR #79. Retained performance/capacity evidence validation and correlation isolation added; four focused race tests passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_25_RESOURCE_EVIDENCE_INTEGRITY.md`.
+
+---
+
+# Current milestone — S8.6.24 cross-stream evidence validation (candidate)
+
+Stacked on unmerged PR #79. Application read-side and cross-stream validation added; focused helper race test passed; report integration test not executed. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_24_CROSS_STREAM_EVIDENCE_VALIDATION.md`.
+
+---
+
+# Current milestone — S8.6.23 diagnostic evidence propagation (candidate)
+
+Stacked on unmerged PR #79. Invalid System evidence no longer supports update associations in either channel; three isolated race tests passed. Full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_23_DIAGNOSTIC_EVIDENCE_PROPAGATION.md`.
+
+---
+
+# Current milestone — S8.6.22 diagnostic warning consistency (candidate)
+
+Stacked on unmerged PR #79. Reproduced shared restart warning inconsistency fixed; two isolated race tests and eleven named subtests passed. Full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_22_DIAGNOSTIC_CONSISTENCY_HARDENING.md`.
+
+---
+
+# Current milestone — S8.6.21 boot correlation evidence integrity (candidate)
+
+Stacked on unmerged PR #79. Reproduced malformed-event association defects fixed; eight focused race subtests passed. Full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_21_EVIDENCE_INTEGRITY_HARDENING.md`.
+
+---
+
+# Current milestone — S8.6.20 recovery integration hardening (candidate)
+
+Stacked on unmerged PR #79. Reproduced recovery producer/report discrepancy fixed; six isolated multi-component race tests passed, full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_20_RECOVERY_INTEGRATION_HARDENING.md`.
+
+---
+
+# Current milestone — S8.6.19 recovery decision support (candidate)
+
+Stacked on unmerged PR #79. Advisory evidence review requests added; three isolated race tests passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_19_RECOVERY_DECISION_SUPPORT.md`.
+
+---
+
+# Current milestone — S8.6.18 active recovery assessment (candidate)
+
+Stacked on unmerged PR #79. Validated retained active recovery assessment added; two isolated race tests passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_18_ACTIVE_RECOVERY_ASSESSMENT.md`.
+
+---
+
+# Current milestone — S8.6.17 retained investigation progress (candidate)
+
+Stacked on unmerged PR #79. Active restart incident lifecycle projection added; isolated race test passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_17_INVESTIGATION_PROGRESS.md`.
+
+---
+
+# Current milestone — S8.6.16 investigation evidence checklist (candidate)
+
+Stacked on unmerged PR #79. Consolidated current/historical evidence checklist added; isolated race test passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_16_INVESTIGATION_EVIDENCE_CHECKLIST.md`.
+
+---
+
+# Current milestone — S8.6.15 historical evidence guidance (candidate)
+
+Stacked on unmerged PR #79. Historical outcome-driven evidence checks added; two isolated race tests passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_15_HISTORICAL_EVIDENCE_GUIDANCE.md`.
+
+---
+
+# Current milestone — S8.6.14 historical matched-case outcome breakdown (candidate)
+
+Stacked on unmerged PR #79. Counts retained post-action outcomes across all eligible matches before the detail cap. Isolated race test passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_14_HISTORICAL_OUTCOME_BREAKDOWN.md`.
+
+---
+
+# Current milestone — S8.6.13 historical restart case matching (candidate)
+
+Stacked on unmerged PR #79. Evidence-linked same-device case matching added; isolated test passed, full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_13_HISTORICAL_CASE_MATCHING.md`.
+
+---
+# Current milestone — S8.6.12 retained resolution evidence (candidate)
+
+Stacked on unmerged PR #79. Post-action recurrence and unverified quiet-window review added; isolated race tests passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_12_RESOLUTION_INTELLIGENCE.md`.
+
+---
+
+# Current milestone — S8.6.11 retained restart case history (candidate)
+
+Stacked on unmerged PR #79. Read-only closed-unverified case review added; focused isolated unit test passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_11_DIAGNOSTIC_CASE_HISTORY.md`.
+
+---
+
+# Current milestone — S8.6.10 authorized diagnostic report export (candidate)
+
+Stacked on unmerged PR #79. Read-only lab admin JSON attachment with existing diagnostic evidence and consolidated summary added. Isolated writer test passed; full authorization integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_10_DIAGNOSTIC_REPORT_EXPORT.md`.
+
+---
+
+# Current milestone — S8.6.9 consolidated restart diagnostic summary (candidate)
+
+Stacked on unmerged PR #79. Versioned evidence-aware executive summary added; isolated race test passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_9_CONSOLIDATED_DIAGNOSTIC_REPORT.md`.
+
+---
+
+# Current milestone — S8.6.8 observed recurrence spacing (candidate)
+
+Stacked on unmerged PR #79. Same-code interval range comparison added; isolated Go race test passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_8_RECURRENCE_SPACING.md`.
+
+---
+
+# Current milestone — S8.6.7 bounded historical failure comparison (candidate)
+
+Stacked on unmerged PR #79. Earlier/recent same-code restart interval comparison and separate crossing intervals added; isolated Go tests and race detector passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_7_HISTORICAL_FAILURE_COMPARISON.md`.
+
+---
+
+# Current milestone — S8.6.6 diagnostic evidence quality (candidate)
+
+Stacked on unmerged PR #79. Categorical evidence quality added to restart diagnostic reports; isolated race test passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_6_DIAGNOSTIC_EVIDENCE_QUALITY.md`.
+
+---
+
+# Current milestone — S8.6.5 evidence-backed diagnostic recommendations (candidate)
+
+Stacked on unmerged PR #79. Structured evidence requests added to restart diagnostics; focused isolated mapping test passed; full integration unverified. Main S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_5_DIAGNOSTIC_RECOMMENDATIONS.md`.
+
+---
+
+# Current milestone — S8.6.4 restart investigation review order (candidate)
+
+Stacked on unmerged S8.6.3 PR #79. Evidence-linked review ordering and next checks implemented; isolated race tests passed with minimal harness; full CI blocked/unverified. Main still S8.6.2; schema 18 unchanged; production NO-GO. See `docs/S8_6_4_RESTART_REVIEW_ORDER.md`.
+
+---
+
+# Current milestone — S8.6.3 restart recurrence timeline (candidate)
+
+S8.6.2 merged PR #29 at c009655d988b00b578774ecf8279957a5932c162. S8.6.3 adds evidence-linked adjacent same-signature boot spacing to diagnostic reports. Initial PR CI failed with unavailable logs; evidence-integrity hardening and isolated focused race tests completed. Full CI pending; schema 18 unchanged; production NO-GO. See `docs/S8_6_3_RESTART_RECURRENCE_TIMELINE.md`.
+
+---
+
 # Current milestone — S8.4.4 historical incident knowledge (candidate)
 
 S8.4.3c a59389337f1b24716c2387cd9efc8ee851d22bcd passed cumulative CI (Actions 47642516138); main fast-forwarded. Schema 18 adds immutable first eligible post-action outcomes and tenant-scoped incident history. No verified fixes, peer correlation, production UI or deployment. See `docs/S8_4_4_INCIDENT_KNOWLEDGE.md`. Exact CI pending; production NO-GO remains.

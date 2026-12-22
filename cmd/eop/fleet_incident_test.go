@@ -94,6 +94,8 @@ func TestFleetIncidentIngestionPersistenceAndAdmin(t *testing.T) {
 	defer res.Body.Close()
 	var r FleetIncidentReport
 	if res.StatusCode!=200 || json.NewDecoder(res.Body).Decode(&r)!=nil || len(r.Incidents)!=1 || r.Incidents[0].Current==nil || r.Incidents[0].Current.Affected!=3 || res.Header.Get("Cache-Control")!="no-store" { t.Fatal(res.StatusCode,r) }
+	trace:=r.Incidents[0].Delivery
+	if trace==nil || trace.Status!="retained_trace" || len(trace.Events)!=1 || trace.Events[0].Kind!="opened" || trace.Events[0].Status!="ready_to_process" { t.Fatal(trace) }
 }
 
 func TestFleetNotificationMinimalPayload(t *testing.T) {

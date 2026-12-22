@@ -60,10 +60,33 @@ func queueIncidentTransition(n *State, before, after Device, now time.Time) erro
 	return appendNotification(n, Notification{ID: v.ID + ":" + kind, IncidentID: v.ID, DeviceID: v.DeviceID, Source: v.Source, Kind: kind, Severity: v.Severity, UsageBP: v.LastUsageBP, ForecastStatus: v.LastStatus, EvidenceAt: v.LastEvidenceAt, CreatedAt: now, Status: "pending", NextAttempt: now})
 }
 
+// A replay may have a new enqueue time, but it cannot change the event
+// represented by a retained idempotency key. Keep original delivery metadata.
+func sameNotificationEvent(a, b Notification) bool {
+	if (a.SecuritySLADueAt == nil) != (b.SecuritySLADueAt == nil) {
+		return false
+	}
+	if a.SecuritySLADueAt != nil && !a.SecuritySLADueAt.Equal(*b.SecuritySLADueAt) {
+		return false
+	}
+	return a.ID == b.ID && a.IncidentID == b.IncidentID && a.DeviceID == b.DeviceID &&
+		a.Source == b.Source && a.Kind == b.Kind && a.Severity == b.Severity &&
+		a.UsageBP == b.UsageBP && a.ForecastStatus == b.ForecastStatus && a.EvidenceAt.Equal(b.EvidenceAt) &&
+		a.Rule == b.Rule && a.SecurityCVE == b.SecurityCVE && a.SecurityMatched == b.SecurityMatched &&
+		a.FleetAffected == b.FleetAffected
+}
+
 func appendNotification(n *State, item Notification) error {
+	// Reject invalid new events before deduplication, pruning or incident commit.
+	if !notificationPayloadValid(item) || item.Status != "pending" || item.Attempts != 0 || item.LastResult != "" || !item.NextAttempt.Equal(item.CreatedAt) {
+		return errors.New("invalid new notification")
+	}
 	q := append([]Notification(nil), n.Notifications...)
 	for _, old := range q {
 		if old.ID == item.ID {
+			if !sameNotificationEvent(old, item) {
+				return errors.New("notification identity conflict")
+			}
 			return nil
 		}
 	}
@@ -103,6 +126,9 @@ type notificationResult struct {
 }
 
 func sendNotification(ctx context.Context, c *http.Client, target string, n Notification) notificationResult {
+	if !notificationPayloadValid(n) {
+		return notificationResult{label: "invalid_payload"}
+	}
 	// Do not send queue bookkeeping, passwords, raw logs or other device data.
 	payload := struct {
 		ID             string    `json:"notification_id"`
@@ -147,10 +173,41 @@ func sendNotification(ctx context.Context, c *http.Client, target string, n Noti
 	return notificationResult{accepted: code >= 200 && code < 300, retry: code == 408 || code == 429 || code >= 500, label: label}
 }
 
+// Validate delivery bookkeeping, not the domain-specific notification payload.
+func validateNotificationDeliveryQueue(q []Notification) error {
+	if len(q) > notificationLimit {
+		return errors.New("invalid notification queue size")
+	}
+	seen := make(map[string]bool, len(q))
+	for _, n := range q {
+		if n.ID == "" || seen[n.ID] || n.IncidentID == "" {
+			return errors.New("invalid notification identity")
+		}
+		seen[n.ID] = true
+		switch n.Status {
+		case "pending":
+			if n.Attempts < 0 || n.Attempts >= notificationAttempts || n.NextAttempt.IsZero() {
+				return errors.New("invalid pending notification retry state")
+			}
+		case "delivered", "failed":
+			// Terminal entries are never dispatched.
+		default:
+			return errors.New("invalid notification status")
+		}
+	}
+	return nil
+}
+
 // One worker per serving process; server directory must have one writer.
 // An accepted HTTP request followed by process failure before commit can replay.
 func deliverOne(ctx context.Context, s *store, c *http.Client, target string, now time.Time) (bool, error) {
 	s.mu.Lock()
+	// Fail closed before dispatch: a malformed retained queue can bypass ordering
+	// or the retry limit. Keep the records intact for authorized review.
+	if err := validateNotificationDeliveryQueue(s.s.Notifications); err != nil {
+		s.mu.Unlock()
+		return false, err
+	}
 	var selected *Notification
 	for _, n := range s.s.Notifications {
 		if n.Status == "pending" && !n.NextAttempt.After(now) {

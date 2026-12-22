@@ -40,7 +40,7 @@ func TestOperationsCenterGuardAndAIIndependence(t *testing.T) {
 	for i:=0;i<=fleetMaxDevices;i++ {id:=uuid();s.Devices[id]=Device{ID:id}}
 	s.AIAudit=[]AIAuditRecord{{ID:uuid(),PolicyRevision:1,Intent:"fleet",StartedAt:n,Status:"reserved",Facts:1}}
 	r:=makeOperationsCenter(s,nil,n)
-	if r.Status!="scan_limit_exceeded" || r.Management!=nil || r.Warnings!=nil || r.Maintenance!=nil || r.SecurityCoverage!=nil || len(r.Security)!=0 || len(r.Review)!=0 {t.Fatal(r)}
+	if r.Status!="scan_limit_exceeded" || r.Management!=nil || r.Warnings!=nil || r.Maintenance!=nil || r.SecurityCoverage!=nil || len(r.Security)!=0 || len(r.Review)!=1 || r.Review[0].Area!="Incident delivery" || r.IncidentDelivery.Available || r.IncidentDelivery.Status!="scan_limit_exceeded" {t.Fatal(r)}
 	if r.AI.Daily!=1 || r.AI.Audit!=1 || r.AI.Sharing!="disabled" {t.Fatal(r.AI)}
 }
 

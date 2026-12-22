@@ -1,0 +1,9 @@
+# S8.6.24 — Cross-stream Application evidence validation (candidate)
+
+Base: a73d4e1dfc82bb30fae360c33dcb6f81ecd911f3, open PR #79. Prior Actions 49391229175 failed across all three jobs with zero recorded steps. Main remains S8.6.2; acceptance blocked.
+
+Standalone Application reports previously grouped retained records without rechecking the Application metadata contract; Change Intelligence could also use invalid Application records after validating System correlation. Adds applicationEvidenceValid, reusing the existing ingest validator with collection time as reference, plus strict event time <= collection. Application report rejects mismatched device IDs and invalid metadata before exposing counts, evidence or grouping. Application update associations reject invalid Application records while retaining independent valid System links and markers. Existing Application incident candidate consumes the guarded report. Cross-channel record IDs remain independent; stale/truncated valid Application reports retain descriptive records but no repeated pattern. No new storage, mutation endpoints, or remediation.
+
+Actual local Linux Go 1.23.2 focused helper harness: GO111MODULE=off go test -race -count=1 -v . passed TestApplicationEvidenceIntegrity and ten named subtests (1.056s). Harness uses matching Application types and a local reproduction of metadata validation (not the full telemetry package); verified helper blob 6d0003d226006c689432363cb9a7c2dd98d07dba and test blob 049adcd926d023a83ed894aee18409eed1103aa0. Added report/candidate cross-stream integration test, not executed locally. Full report paths, full repository, HTTP, Windows and PostgreSQL remain unverified. Schema 18 unchanged; production NO-GO.
+
+CI run 49391986255 failed. S8.6.25 adds read-side resource validation and pre-boot correlation isolation; acceptance blocked.

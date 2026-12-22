@@ -143,7 +143,11 @@ func makePerformanceReport(id string, p *StoredPerformance, r *StoredReliability
 	}
 	s := p.Snapshot
 	out.Source = s.Source
-	out.Samples = s.Samples
+	if validatePerformance(s, s.CollectedAt) != nil {
+		out.Status = "invalid_resource_evidence"
+		return out
+	}
+	out.Samples = append(out.Samples, s.Samples...)
 	if s.CollectedAt.After(now) || now.Sub(s.CollectedAt) > 15*time.Minute || len(s.Samples) == 0 || now.Sub(s.Samples[len(s.Samples)-1].At) > 2*time.Minute {
 		out.Status = "stale_or_future_snapshot"
 		return out
@@ -152,11 +156,11 @@ func makePerformanceReport(id string, p *StoredPerformance, r *StoredReliability
 	if r == nil || r.Snapshot.DeviceID != id || r.Snapshot.Truncated || r.Snapshot.CollectedAt.After(now) || now.Sub(r.Snapshot.CollectedAt) > 15*time.Minute {
 		return out
 	}
-	if (s.Source == sourceFixture) != (r.Snapshot.Source == sourceFixture) {
+	if !((s.Source == sourceFixture && r.Snapshot.Source == sourceFixture) || (s.Source == performanceWindows && r.Snapshot.Source == sourceWindows)) {
 		return out
 	}
 	corr := correlateBoots(r.Snapshot.Events, r.Snapshot.CollectedAt, now, false)
-	if corr.Status != "candidate_associations" {
+	if corr.Status != "candidate_associations" || len(corr.Unassigned) != 0 {
 		return out
 	}
 	for _, b := range corr.Candidates {

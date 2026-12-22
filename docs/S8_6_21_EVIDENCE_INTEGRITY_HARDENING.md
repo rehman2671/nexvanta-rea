@@ -1,0 +1,9 @@
+# S8.6.21 — Boot correlation evidence identity hardening (candidate)
+
+Base: f58b4eb114a42c0e5d998a3518d92687a2dbf487, open PR #79. Prior Actions 49388624246 failed. Main remains S8.6.2; acceptance blocked.
+
+Reproduced a read-side defect: malformed retained event IDs could alias anchors or signatures, and future boot anchors were silently discarded. Duplicate marker IDs could generate two candidate failures from one record identity. The shared correlateBoots entry point now fails closed with invalid_event_evidence before building associations for duplicate or zero IDs, zero timestamps, or boot anchors later than snapshot collection. No candidates, hypotheses, repeated pattern or unexpected count are emitted for these inputs. The existing policy for future failure markers (unassigned) and valid events is unchanged. The shared guard protects correlation consumers including incident/warning evaluation and the restart dossier; raw event counts elsewhere are not modified. No new storage or privileges.
+
+Actual local Go 1.23.2 Linux isolated harness, exact pre-change correlation.go blob e50fa7fba6e7fde7e9d08d8a3808f9b185238cc4 verified. GO111MODULE=off go test -count=1 -v . reproduced failures in all eight malformed cases, with false repeated patterns in several. After fix GO111MODULE=off go test -race -count=1 -v . passed TestCorrelationEvidenceIdentity and all eight subtests (1.011s), including valid control and future failure marker regression. Supporting ReliabilityEvent type and eventKind copied into harness; not full repository testing. Tested source 6474a50bae6e834da0d8572f72b42525f9a096df, test 18e4c1e06412659d927cca70185f08b1aa1420ec. Full dossier integration test added, not executed locally. Schema 18 unchanged; production NO-GO.
+
+CI run 49389291110 failed across three jobs with zero recorded steps. S8.6.22 corrects shared warning eligibility in conflicting or ambiguous snapshots; acceptance blocked.

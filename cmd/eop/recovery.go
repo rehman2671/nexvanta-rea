@@ -62,6 +62,7 @@ func observeRecovery(v DiagnosticIncident, d Device, now time.Time) DiagnosticIn
 		q.LastAt = time.Time{}
 		q.FirstReceived = time.Time{}
 		q.Samples = 0
+		q.Recurrence = nil
 	}
 	prevReceived := q.LastReceived
 	q.LastReceived = received
@@ -69,16 +70,28 @@ func observeRecovery(v DiagnosticIncident, d Device, now time.Time) DiagnosticIn
 		reset("insufficient_evidence")
 	} else {
 		// A selected failure record can block progress even in a truncated snapshot.
+		// A marker exactly at the action time or with an untrustworthy record ID
+		// cannot establish a subsequent failure, but must not advance a quiet window.
+		openingIDs := make(map[uint64]bool, len(v.Evidence))
+		for _, e := range v.Evidence {
+			openingIDs[e.RecordID] = true
+		}
+		ambiguousFailure := false
 		for _, e := range s.Events {
-			if !e.At.Before(q.ActionAt) && !e.At.After(s.CollectedAt) && postActionFailure(v.Rule, e) {
-				reset("recurrence_observed")
-				x := e
-				q.Recurrence = &x
-				break
+			if e.At.Before(q.ActionAt) || e.At.After(s.CollectedAt) || !postActionFailure(v.Rule, e) {
+				continue
 			}
+			if e.At.Equal(q.ActionAt) || e.RecordID == 0 || openingIDs[e.RecordID] {
+				ambiguousFailure = true
+				continue
+			}
+			reset("recurrence_observed")
+			x := e
+			q.Recurrence = &x
+			break
 		}
 		if q.Status != "recurrence_observed" {
-			invalid := s.Truncated || len(s.Events) >= eventLimit
+			invalid := ambiguousFailure || s.Truncated || len(s.Events) >= eventLimit
 			for _, e := range s.Events {
 				if e.At.After(s.CollectedAt) {
 					invalid = true

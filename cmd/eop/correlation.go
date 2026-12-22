@@ -39,6 +39,17 @@ type BootCorrelation struct {
 // A marker with multiple plausible anchors is never assigned arbitrarily.
 func correlateBoots(events []ReliabilityEvent, collected, now time.Time, truncated bool) BootCorrelation {
 	c := BootCorrelation{Version: correlationVersion, Status: "no_boot_anchors", Candidates: []BootCandidate{}, Unassigned: []uint64{}, Hypotheses: []DiagnosticHypothesis{}, Limitation: "Time-window associations only; boot identity, log continuity and root cause are not established. Missing records are not evidence of health."}
+	// Readers may receive malformed retained evidence even when ingestion validates
+	// snapshots. Do not derive associations from ambiguous record identities.
+	seen := make(map[uint64]bool, len(events))
+	for _, e := range events {
+		if e.RecordID == 0 || seen[e.RecordID] || e.At.IsZero() || (eventKind(e.Provider, e.EventID) == "boot_marker" && e.At.After(collected)) {
+			c.Status = "invalid_event_evidence"
+			c.Limitation += " Invalid record identity or timestamp prevents correlation."
+			return c
+		}
+		seen[e.RecordID] = true
+	}
 	ev := append([]ReliabilityEvent(nil), events...)
 	sort.Slice(ev, func(i, j int) bool {
 		if ev[i].At.Equal(ev[j].At) {
@@ -117,6 +128,7 @@ func correlateBoots(events []ReliabilityEvent, collected, now time.Time, truncat
 	if now.Sub(collected) > 15*time.Minute || collected.After(now) {
 		c.Status = "stale_or_future_snapshot"
 	}
+	conflicting := false
 	for i := range c.Candidates {
 		b := &c.Candidates[i]
 		unexpected := len(b.UncleanRecords) > 0 || len(b.BugcheckRecords) > 0
@@ -132,6 +144,9 @@ func correlateBoots(events []ReliabilityEvent, collected, now time.Time, truncat
 		case len(b.InitiatedRecords) > 0:
 			b.Classification = "restart_intent_observed"
 		}
+		if b.Classification == "ambiguous_boot_anchors" || b.Classification == "conflicting_restart_evidence" {
+			conflicting = true
+		}
 		if (b.Classification == "bugcheck_associated" || b.Classification == "unclean_associated") && !b.At.Before(collected.Add(-24*time.Hour)) {
 			c.Unexpected24h++
 		}
@@ -142,7 +157,8 @@ func correlateBoots(events []ReliabilityEvent, collected, now time.Time, truncat
 		}
 	}
 	// A candidate warning is deliberately suppressed when the snapshot is stale,
-	// truncated, or any selected restart marker cannot be associated uniquely.
-	c.RepeatedPattern = c.Status == "candidate_associations" && len(c.Unassigned) == 0 && c.Unexpected24h >= 2
+	// truncated, any selected restart marker cannot be associated uniquely,
+	// or any retained boot candidate is ambiguous or contradictory.
+	c.RepeatedPattern = c.Status == "candidate_associations" && len(c.Unassigned) == 0 && !conflicting && c.Unexpected24h >= 2
 	return c
 }
