@@ -60,6 +60,7 @@ type CaseNoticeRow struct{
  DueAt time.Time `json:"due_at"`
  QueuedAt time.Time `json:"queued_at"`
  Delivery string `json:"delivery"`
+ Acknowledged bool `json:"administrator_acknowledged"`
 }
 type CaseAccountability struct{
  ScanStatus string `json:"scan_status"`
@@ -103,7 +104,7 @@ func buildCaseAccountability(s *store,rows []diagnosticsession.CaseReview,now ti
  for _,v:=range s.s.DiagnosticSessions.Sessions{if v.Case!=nil{for _,n:=range v.Case.Notices{
   id,_:=caseNoticeIdentity(v.ID,n.Milestone)
   status:=caseDelivery(s.s,v,n,now)
-  a.Notices=append(a.Notices,CaseNoticeRow{v.ID,v.ClosedAt!=nil,v.Case.Link.Component,n.Milestone,id,n.DueAt,n.QueuedAt,status})
+  a.Notices=append(a.Notices,CaseNoticeRow{v.ID,v.ClosedAt!=nil,v.Case.Link.Component,n.Milestone,id,n.DueAt,n.QueuedAt,status,diagnosticsession.NoticeAcknowledged(v,n)})
   a.Queued++
   switch status{case "pending":a.Pending++;case "receiver_accepted":a.Accepted++;case "terminal_failed":a.Failed++;default:a.Unavailable++}
  }}}

@@ -31,6 +31,8 @@ type Case struct {
  Owners []CaseOwner `json:"ownership,omitempty"`
  Escalations []CaseEscalation `json:"escalations,omitempty"`
  Notices []CaseNotice `json:"notices,omitempty"`
+ Responsibility []ResponsibilityEvent `json:"responsibility,omitempty"`
+ Closure *ClosureEvidence `json:"closure_review,omitempty"`
 }
 type AssessmentRequest struct {
  ExpectedRevision uint64 `json:"expected_revision"`
@@ -48,7 +50,7 @@ func validClassification(v string)bool{return v=="unknown"||v=="suspected_depend
 func validCase(s Session)bool{
  if s.Case==nil{return true}
  c:=s.Case
- if !validCaseLink(c.Link,s)||len(c.Assessments)>MaxAssessments||!validOperations(s)||!validNotices(s){return false}
+ if !validCaseLink(c.Link,s)||len(c.Assessments)>MaxAssessments||!validOperations(s)||!validNotices(s)||!validResponsibility(s){return false}
  last:=c.Link.LinkedAt
  for _,a:=range c.Assessments{
   if !a.At.After(last)||a.At.After(s.UpdatedAt)||a.CaptureAt.Before(c.Link.LinkedAt)||a.CaptureAt.After(a.At)||!validClassification(a.Classification)||!validText(a.Rationale,MaxNoteBytes){return false}

@@ -36,6 +36,7 @@ type CaseReview struct {
  Component string `json:"component"`
  Priority int `json:"priority"`
  Owner string `json:"owner,omitempty"`
+ Responsibility ResponsibilityReview `json:"responsibility"`
  Requirements []CaseRequirement `json:"requirements"`
  Overdue int `json:"overdue"`
  NextCheck string `json:"next_check"`
@@ -70,6 +71,7 @@ func validOperations(s Session)bool{
 func ReviewCase(s Session,now time.Time)CaseReview{
  c:=s.Case;p,due:=casePolicy(c.Link)
  r:=CaseReview{ID:s.ID,Revision:s.Revision,IncidentID:c.Link.IncidentID,Component:c.Link.Component,Priority:p,Requirements:[]CaseRequirement{},NextCheck:"Review case and linked incident separately; no resolution inferred."}
+ r.Responsibility=ReviewResponsibility(s)
  if len(c.Owners)>0{r.Owner=c.Owners[len(c.Owners)-1].Owner}
  latest:=s.Captures[len(s.Captures)-1]
  captured:=latest.At.After(c.Link.LinkedAt)&&latest.Status=="answered"
