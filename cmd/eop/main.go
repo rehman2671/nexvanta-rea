@@ -767,6 +767,8 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/executive-scorecard-report", a.executivePage)
 	m.HandleFunc("GET /lab/endpoint-attention", a.getEndpointAttention)
 	m.HandleFunc("GET /lab/endpoint-attention-report", a.endpointAttentionPage)
+	m.HandleFunc("GET /lab/endpoint-workbench/{id}", a.getEndpointWorkbench)
+	m.HandleFunc("GET /lab/endpoint-workbench-report/{id}", a.endpointWorkbenchPage)
 	m.HandleFunc("GET /lab/platform-objectives", a.getObjectives)
 	m.HandleFunc("GET /lab/platform-objectives-report", a.objectivesPage)
 	m.HandleFunc("POST /lab/platform-objectives", a.openProblemObjective)
