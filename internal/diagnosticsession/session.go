@@ -91,7 +91,7 @@ func Validate(l Ledger,now time.Time)bool{
   if _,ok:=Question(s.Scope);!ok{return false}
   count:=uint64(len(s.Captures)+len(s.Notes))
   if !validCase(s){return false}
-  if s.Case!=nil{count+=uint64(1+len(s.Case.Assessments)+len(s.Case.Owners)+len(s.Case.Escalations));if s.ClosedAt==nil{if activeCases[s.Case.Link.IncidentID]{return false};activeCases[s.Case.Link.IncidentID]=true}}
+  if s.Case!=nil{count+=uint64(1+len(s.Case.Assessments)+len(s.Case.Owners)+len(s.Case.Escalations)+len(s.Case.Notices));if s.ClosedAt==nil{if activeCases[s.Case.Link.IncidentID]{return false};activeCases[s.Case.Link.IncidentID]=true}}
   if s.ClosedAt!=nil{if !s.ClosedAt.Equal(s.UpdatedAt){return false};count++}
   if s.CaptureEvicted>^uint64(0)-count||s.Revision!=s.CaptureEvicted+count||(s.CaptureEvicted>0&&len(s.Captures)!=MaxCaptures){return false}
   var last time.Time
