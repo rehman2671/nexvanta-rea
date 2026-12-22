@@ -154,6 +154,8 @@ type State struct {
 	Notifications []Notification    `json:"notifications,omitempty"`
 }
 type store struct {
+ caseScanAt time.Time
+ caseScanStatus string
  recovery workerRecoveryRuntime
 	health selfhealth.Registry
  healthEpoch string
