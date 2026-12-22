@@ -752,6 +752,8 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("POST /lab/diagnostic-sessions/{id}/reviewed-close", a.closeReviewedCase)
 	m.HandleFunc("GET /lab/diagnostic-sessions/{id}/closure-review", a.getCaseClosurePreflight)
 	m.HandleFunc("GET /lab/diagnostic-case-queue", a.getCaseQueue)
+	m.HandleFunc("GET /lab/platform-problems", a.getPlatformProblems)
+	m.HandleFunc("GET /lab/platform-problems-report", a.platformProblemsPage)
 	m.HandleFunc("GET /lab/diagnostic-case-queue-report", a.caseQueuePage)
 	m.HandleFunc("POST /lab/diagnostic-sessions/{id}/assessment", a.assessDiagnosticCase)
 	m.HandleFunc("GET /lab/diagnostic-sessions/{id}/dossier", a.getDiagnosticDossier)
