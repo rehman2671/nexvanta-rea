@@ -31,6 +31,7 @@ import (
 	"sync"
 	"time"
 	"eop.local/s1lab/internal/telemetry"
+	"eop.local/s1lab/internal/deliveryaudit"
 )
 
 const addr = "127.0.0.1:8443"
@@ -122,6 +123,7 @@ type Device struct {
 	CapacityIncidentHistory []CapacityIncident   `json:"capacity_incident_history,omitempty"`
 }
 type State struct {
+	DeliveryArchive deliveryaudit.Archive `json:"delivery_archive"`
 	AIPolicy AIPolicy `json:"ai_policy"`
 	AIAudit []AIAuditRecord `json:"ai_audit,omitempty"`
 	SecurityIncidents []SecurityIncident `json:"security_incidents,omitempty"`
@@ -628,6 +630,8 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/diagnostic-incidents/{device}/{incident}/knowledge", a.getKnowledge)
 	m.HandleFunc("POST /lab/diagnostic-incidents/{device}/{incident}/lifecycle", a.changeDiagnosticLifecycle)
 	m.HandleFunc("GET /lab/diagnostic-incidents-report", a.diagnosticIncidentsPage)
+	m.HandleFunc("GET /lab/delivery-archive", a.getDeliveryArchive)
+	m.HandleFunc("GET /lab/delivery-archive-report", a.deliveryArchivePage)
 	m.HandleFunc("GET /lab/alert-center", a.getAlertCenter)
 	m.HandleFunc("GET /lab/alert-center-report", a.alertCenterPage)
 	m.HandleFunc("GET /lab/notifications", a.getNotifications)

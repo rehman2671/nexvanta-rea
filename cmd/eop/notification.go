@@ -64,6 +64,8 @@ func queueIncidentTransition(n *State, before, after Device, now time.Time) erro
 }
 
 func appendNotification(n *State, item Notification) error {
+	if len(n.DeliveryArchive.Records)>deliveryaudit.ArchiveLimit {return errors.New("delivery archive exceeds limit")}
+	for _,old:=range n.DeliveryArchive.Records {if old.ID==item.ID{return errors.New("notification identity retained in archive")}}
 	q := append([]Notification(nil), n.Notifications...)
 	for _, old := range q {
 		if old.ID == item.ID {
@@ -81,6 +83,9 @@ func appendNotification(n *State, item Notification) error {
 		if remove < 0 {
 			return errors.New("notification outbox full")
 		}
+		archive,e:=n.DeliveryArchive.Add(projectDeliveryRecord(q[remove]),item.CreatedAt)
+		if e!=nil{return e}
+		n.DeliveryArchive=archive
 		q = append(q[:remove], q[remove+1:]...)
 	}
 	n.Notifications = append(q, item)

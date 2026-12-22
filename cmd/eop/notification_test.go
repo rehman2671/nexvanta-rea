@@ -52,6 +52,10 @@ func TestNotificationFull(t *testing.T) {
 		t.Fatal("pending eviction")
 	}
 	n.Notifications[1].Status = "delivered"
+	n.Notifications[1].IncidentID=uuid()
+	n.Notifications[1].Severity="warning"
+	n.Notifications[1].CreatedAt=now
+	n.Notifications[1].Attempts=1
 	removed := n.Notifications[1].ID
 	if e := queueIncidentTransition(&n, d, cur, now); e != nil || len(n.Notifications) != notificationLimit {
 		t.Fatal(e)

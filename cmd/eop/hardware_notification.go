@@ -34,6 +34,7 @@ func queueHardwareOpening(n *State,before,after Device,now time.Time)error{
   if err:=appendNotification(&staged,item);err!=nil{return err}
  }
  n.Notifications=staged.Notifications
+ n.DeliveryArchive=staged.DeliveryArchive
  return nil
 }
 

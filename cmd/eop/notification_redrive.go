@@ -22,6 +22,8 @@ func applyNotificationRedrive(s State,id string,in NotificationRedriveRequest,no
  // A later retained sibling could already have been delivered or selected
  // by the worker. Reject rather than introduce a known ordering conflict.
  for _,later:=range s.Notifications[index+1:]{if later.IncidentID==v.IncidentID{return s,Notification{},409}}
+ if len(s.DeliveryArchive.Records)>deliveryaudit.ArchiveLimit{return s,Notification{},409}
+ for _,later:=range s.DeliveryArchive.Records{if later.ID==v.ID||(later.IncidentID==v.IncidentID&&!later.CreatedAt.Before(v.CreatedAt)){return s,Notification{},409}}
  audit,e:=deliveryaudit.Redrive(v.DeliveryAudit,in.ExpectedRevision,v.Attempts,in.Reason,now)
  if e!=nil{return s,Notification{},409}
  v.DeliveryAudit=audit;v.Attempts=0;v.Status="pending";v.NextAttempt=now.UTC();v.LastResult=""
