@@ -385,6 +385,10 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		fields = []string{"scope"}
 	case *diagnosticsession.Change:
 		fields = []string{"expected_revision", "action", "note"}
+	case *DiagnosticCaseAttach:
+		fields = []string{"expected_revision", "incident_id", "task_id"}
+	case *diagnosticsession.AssessmentRequest:
+		fields = []string{"expected_revision", "classification", "rationale"}
 	case *DiagnosticAssistantRequest:
 		fields = []string{"question", "device_id"}
 		case *WorkerRecoveryRequest:
@@ -734,6 +738,10 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("POST /lab/diagnostic-sessions/{id}/transition", a.changeDiagnosticSession)
 	m.HandleFunc("GET /lab/diagnostic-sessions-report", a.diagnosticSessionsPage)
 	m.HandleFunc("GET /lab/diagnostic-session-report/{id}", a.diagnosticSessionPage)
+	m.HandleFunc("POST /lab/diagnostic-sessions/{id}/case", a.attachDiagnosticCase)
+	m.HandleFunc("POST /lab/diagnostic-sessions/{id}/assessment", a.assessDiagnosticCase)
+	m.HandleFunc("GET /lab/diagnostic-sessions/{id}/dossier", a.getDiagnosticDossier)
+	m.HandleFunc("GET /lab/diagnostic-dossier-report/{id}", a.diagnosticDossierPage)
 	m.HandleFunc("GET /lab/endpoint-knowledge/{id}", a.getEndpointKnowledge)
 	m.HandleFunc("GET /lab/endpoint-knowledge-report/{id}", a.endpointKnowledgePage)
 	m.HandleFunc("GET /lab/hardware-sla", a.getHardwareSLA)
