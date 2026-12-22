@@ -32,6 +32,7 @@ func runPlatformIncidentWorker(ctx context.Context,s *store){
   if err:=scanPlatformIncidents(s);err!=nil{log.Print("platform incident scan failed")}
   if err:=scanPlatformPreventive(s);err!=nil{log.Print("platform preventive scan failed")}
   if err:=scanWorkerRecovery(s);err!=nil{log.Print("worker recovery audit update failed")}
+  if err:=scanCaseEscalations(s);err!=nil{log.Print("case escalation scan failed")}
   select{case <-ctx.Done():return;case <-ticker.C:}
  }
 }
