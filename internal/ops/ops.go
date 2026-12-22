@@ -64,7 +64,7 @@ func SchemaProbe(db *sql.DB)error{
 }
 func checkSchema(ctx context.Context,db *sql.DB)error{
 	var version int
-	if e:=db.QueryRowContext(ctx,"SELECT max(version) FROM nexvanta.schema_version").Scan(&version);e!=nil || version!=18{return errors.New("schema unavailable")}
+	if e:=db.QueryRowContext(ctx,"SELECT max(version) FROM nexvanta.schema_version").Scan(&version);e!=nil || version!=19{return errors.New("schema unavailable")}
 	return nil
 }
 func emit(w http.ResponseWriter,code int,v any){
