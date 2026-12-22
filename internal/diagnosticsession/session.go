@@ -85,11 +85,13 @@ func validCapture(c Capture,now time.Time)bool{
 func Validate(l Ledger,now time.Time)bool{
  if now.IsZero()||len(l.Sessions)>MaxSessions||uint64(len(l.Sessions))>l.Sequence||l.Sequence-uint64(len(l.Sessions))!=l.Evicted{return false}
  var lastID uint64
+ activeCases:=map[uint64]bool{}
  for _,s:=range l.Sessions{
   if s.ID==0||s.ID<=lastID||s.ID>l.Sequence||s.CreatedAt.IsZero()||s.UpdatedAt.Before(s.CreatedAt)||s.UpdatedAt.After(now)||len(s.Captures)==0||len(s.Captures)>MaxCaptures||len(s.Notes)>MaxNotes{return false};lastID=s.ID
   if _,ok:=Question(s.Scope);!ok{return false}
   count:=uint64(len(s.Captures)+len(s.Notes))
-  if s.Case!=nil{count++;count+=uint64(len(s.Case.Assessments))}
+  if !validCase(s){return false}
+  if s.Case!=nil{count+=uint64(1+len(s.Case.Assessments)+len(s.Case.Owners)+len(s.Case.Escalations));if s.ClosedAt==nil{if activeCases[s.Case.Link.IncidentID]{return false};activeCases[s.Case.Link.IncidentID]=true}}
   if s.ClosedAt!=nil{if !s.ClosedAt.Equal(s.UpdatedAt){return false};count++}
   if s.CaptureEvicted>^uint64(0)-count||s.Revision!=s.CaptureEvicted+count||(s.CaptureEvicted>0&&len(s.Captures)!=MaxCaptures){return false}
   var last time.Time
@@ -97,7 +99,6 @@ func Validate(l Ledger,now time.Time)bool{
   if s.CaptureEvicted==0&&!s.Captures[0].At.Equal(s.CreatedAt){return false}
   last=time.Time{}
   for _,n:=range s.Notes{if !validText(n.Text,MaxNoteBytes)||n.At.Before(s.CreatedAt)||n.At.After(s.UpdatedAt)||(!last.IsZero()&&!n.At.After(last)){return false};last=n.At}
-  if !validCase(s){return false}
  }
  return true
 }
