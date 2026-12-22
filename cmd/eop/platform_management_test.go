@@ -10,7 +10,7 @@ import (
  "eop.local/s1lab/internal/problemmanagement"
 )
 
-func TestManagementReportAuthorizationAndReadOnly(t *testing.T){
+func TestPlatformManagementReportAuthorizationAndReadOnly(t *testing.T){
  dir,a,srv,c,_:=lab(t)
  pw,err:=read(dir,"admin-password");if err!=nil{t.Fatal(err)}
  now:=time.Now().UTC().Add(-2*time.Hour)
@@ -25,7 +25,7 @@ func TestManagementReportAuthorizationAndReadOnly(t *testing.T){
    if !auth{res.Body.Close();if res.StatusCode!=401{t.Fatal(res.StatusCode)};continue}
    if res.StatusCode!=200||res.Header.Get("Cache-Control")!="no-store"{res.Body.Close();t.Fatal(res.StatusCode,res.Header)}
    if !strings.HasSuffix(path,"-report"){
-    var p ManagementReport;e=json.NewDecoder(res.Body).Decode(&p);res.Body.Close()
+    var p PlatformManagementReport;e=json.NewDecoder(res.Body).Decode(&p);res.Body.Close()
     if e!=nil||p.Totals.Outcomes==nil||p.Totals.Outcomes.Observing!=1||p.Totals.Outcomes.WaitingForEvidence!=1||p.Totals.Outcomes.Compared!=0||len(p.Review)!=1||p.Review[0].Reason!="window_elapsed"||p.ObjectiveScan!="not_observed"{t.Fatal(p,e)}
    }else{res.Body.Close()}
   }
@@ -34,7 +34,7 @@ func TestManagementReportAuthorizationAndReadOnly(t *testing.T){
  _,risk:=a.s.health.Snapshot()
  bad:=&store{s:clone(a.s.s)}
  bad.s.ProblemObjectives.Sequence++
- p:=makeManagementReport(bad,risk)
+ p:=makePlatformManagementReport(bad,risk)
  if p.ObjectiveStatus!="invalid_source"||p.Totals.Outcomes!=nil||p.Totals.Incidents==nil||p.Cases==nil{a.s.mu.Unlock();t.Fatal(p)}
  if a.s.s.ProblemObjectives.Records[0].Status!="observing"||a.s.s.ProblemObjectives.Records[0].Revision!=1{a.s.mu.Unlock();t.Fatal("report changed objective")}
  a.s.mu.Unlock()
