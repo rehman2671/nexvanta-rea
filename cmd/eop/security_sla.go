@@ -1,6 +1,7 @@
 package main
 
 import (
+ "eop.local/s1lab/internal/selfhealth"
 	"context"
 	"log"
 	"html/template"
@@ -157,12 +158,15 @@ func runSecuritySLAScan(s *store,now time.Time)(int,bool,error) {
 
 // Server-owned periodic work; starts only after a successful loopback bind.
 func runSecuritySLAWorker(ctx context.Context,s *store) {
+ defer s.health.Stop(selfhealth.SecuritySLA)
 	ticker:=time.NewTicker(securitySLAInterval)
 	defer ticker.Stop()
 	for {
 		if ctx.Err()!=nil { return }
-		_,blocked,err:=runSecuritySLAScan(s,time.Now().UTC())
-		if err!=nil { log.Print("security SLA scan: persistence failed; retry on next tick") } else if blocked { log.Print("security SLA scan: outbox full; unqueued milestones retained") }
+		s.observeCycle(selfhealth.SecuritySLA,func()selfhealth.Outcome{
+ _,blocked,err:=runSecuritySLAScan(s,time.Now().UTC())
+ if err!=nil { log.Print("security SLA scan: persistence failed; retry on next tick");return selfhealth.Failed };if blocked { log.Print("security SLA scan: outbox full; unqueued milestones retained");return selfhealth.Blocked };return selfhealth.OK
+ })
 		select {
 		case <-ctx.Done(): return
 		case <-ticker.C:

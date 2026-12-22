@@ -34,6 +34,7 @@ import (
 	"eop.local/s1lab/internal/deliveryaudit"
 	"eop.local/s1lab/internal/channelhealth"
 	"eop.local/s1lab/internal/backloghealth"
+	"eop.local/s1lab/internal/selfhealth"
 )
 
 const addr = "127.0.0.1:8443"
@@ -147,12 +148,16 @@ type State struct {
 	Notifications []Notification    `json:"notifications,omitempty"`
 }
 type store struct {
+	health selfhealth.Registry
 	mu  sync.Mutex
 	dir string
 	s   State
 }
 
-func (s *store) save(next State) error {
+func (s *store) save(next State) (err error) {
+	start := time.Now()
+	s.health.Begin(selfhealth.Persistence,start)
+	defer func(){outcome:=selfhealth.OK; if err!=nil{outcome=selfhealth.Failed};s.health.Finish(selfhealth.Persistence,outcome,start,time.Now())}()
 	b, e := json.MarshalIndent(next, "", "  ")
 	if e != nil {
 		return e
@@ -583,7 +588,7 @@ func (a *app) admin(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-var page = template.Must(template.New("dashboard").Parse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EOP S4 Lab</title><style>body{font:16px system-ui;background:#f4f6fa;color:#172337;margin:0}main{max-width:1000px;margin:auto;padding:32px}header{background:#14263d;color:white;padding:24px 32px}h1{margin:0;font-size:24px}p{line-height:1.5}table{border-collapse:collapse;width:100%;background:white}td,th{padding:14px;border-bottom:1px solid #dae1e9;text-align:left;overflow-wrap:anywhere}th{background:#e8edf4}small{color:#596a7e}a{color:#195c9c}</style></head><body><header><h1>EOP / Endpoint presence</h1>Isolated lab · S4 candidate</header><main><p><b>{{len .}} registered device(s)</b> · Presence only, not system health. Online means a heartbeat received in the previous 90 seconds.</p><p><a href="/lab/operations-center-report">Intelligent operations center</a> · <a href="/">Refresh</a> · <a href="/lab/assets">Read-only JSON</a> · <a href="/lab/incidents-report">Capacity incidents</a> · <a href="/lab/diagnostic-incidents-report">Diagnostic incidents</a> · <a href="/lab/fleet-proactive-report">Fleet proactive review</a> · <a href="/lab/fleet-hardware-report">Fleet hardware review</a> · <a href="/lab/alert-center-report">Alert center</a> · <a href="/lab/notifications">Notification outbox JSON</a> · <a href="/lab/delivery-channel-health-report">Delivery channel health</a></p><table><thead><tr><th>Device ID</th><th>Presence</th><th>Last heartbeat (UTC)</th><th>Agent version</th></tr></thead><tbody>{{range .}}<tr><td>{{.ID}} · <a href="/lab/unified-diagnostics-report/{{.ID}}">Unified diagnostics</a> · <a href="/lab/early-warnings-report/{{.ID}}">Early warnings</a> · <a href="/lab/reports/{{.ID}}">Reliability report</a> · <a href="/lab/application-report/{{.ID}}">Application report</a> · <a href="/lab/change-report/{{.ID}}">Change report</a> · <a href="/lab/performance-report/{{.ID}}">Performance report</a> · <a href="/lab/capacity-report/{{.ID}}">Capacity forecast</a></td><td>{{.Presence}}</td><td>{{if .LastSeen}}{{.LastSeen}}{{else}}Not received{{end}}</td><td>{{.Version}}</td></tr>{{else}}<tr><td colspan="4">No registered devices.</td></tr>{{end}}</tbody></table><p><small>Not a production console. Reliability reports are bounded lab snapshots; no production inventory, vulnerability or AI results.</small></p></main></body></html>`))
+var page = template.Must(template.New("dashboard").Parse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EOP S4 Lab</title><style>body{font:16px system-ui;background:#f4f6fa;color:#172337;margin:0}main{max-width:1000px;margin:auto;padding:32px}header{background:#14263d;color:white;padding:24px 32px}h1{margin:0;font-size:24px}p{line-height:1.5}table{border-collapse:collapse;width:100%;background:white}td,th{padding:14px;border-bottom:1px solid #dae1e9;text-align:left;overflow-wrap:anywhere}th{background:#e8edf4}small{color:#596a7e}a{color:#195c9c}</style></head><body><header><h1>EOP / Endpoint presence</h1>Isolated lab · S4 candidate</header><main><p><b>{{len .}} registered device(s)</b> · Presence only, not system health. Online means a heartbeat received in the previous 90 seconds.</p><p><a href="/lab/operations-center-report">Intelligent operations center</a> · <a href="/">Refresh</a> · <a href="/lab/assets">Read-only JSON</a> · <a href="/lab/incidents-report">Capacity incidents</a> · <a href="/lab/diagnostic-incidents-report">Diagnostic incidents</a> · <a href="/lab/fleet-proactive-report">Fleet proactive review</a> · <a href="/lab/fleet-hardware-report">Fleet hardware review</a> · <a href="/lab/alert-center-report">Alert center</a> · <a href="/lab/notifications">Notification outbox JSON</a> · <a href="/lab/delivery-channel-health-report">Delivery channel health</a> · <a href="/lab/platform-health-report">Platform self-health</a></p><table><thead><tr><th>Device ID</th><th>Presence</th><th>Last heartbeat (UTC)</th><th>Agent version</th></tr></thead><tbody>{{range .}}<tr><td>{{.ID}} · <a href="/lab/unified-diagnostics-report/{{.ID}}">Unified diagnostics</a> · <a href="/lab/early-warnings-report/{{.ID}}">Early warnings</a> · <a href="/lab/reports/{{.ID}}">Reliability report</a> · <a href="/lab/application-report/{{.ID}}">Application report</a> · <a href="/lab/change-report/{{.ID}}">Change report</a> · <a href="/lab/performance-report/{{.ID}}">Performance report</a> · <a href="/lab/capacity-report/{{.ID}}">Capacity forecast</a></td><td>{{.Presence}}</td><td>{{if .LastSeen}}{{.LastSeen}}{{else}}Not received{{end}}</td><td>{{.Version}}</td></tr>{{else}}<tr><td colspan="4">No registered devices.</td></tr>{{end}}</tbody></table><p><small>Not a production console. Reliability reports are bounded lab snapshots; no production inventory, vulnerability or AI results.</small></p></main></body></html>`))
 
 func (a *app) routes() http.Handler {
 	m := http.NewServeMux()
@@ -641,6 +646,8 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/delivery-channel-health", a.getDeliveryChannelHealth)
 	m.HandleFunc("GET /lab/delivery-channel-history", a.getDeliveryChannelHistory)
 	m.HandleFunc("GET /lab/notification-backlog", a.getBacklog)
+	m.HandleFunc("GET /lab/platform-health", a.getPlatformHealth)
+	m.HandleFunc("GET /lab/platform-health-report", a.platformHealthPage)
 	m.HandleFunc("GET /lab/notification-backlog-report", a.backlogPage)
 	m.HandleFunc("GET /lab/delivery-channel-health-report", a.deliveryChannelHealthPage)
 	m.HandleFunc("GET /lab/alert-center", a.getAlertCenter)
@@ -696,7 +703,7 @@ func (a *app) routes() http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-		m.ServeHTTP(w, r)
+		a.serveObservedIngestion(m,w,r)
 	})
 }
 func client(caDir string, cert *tls.Certificate) (*http.Client, error) {
@@ -856,19 +863,14 @@ func main() {
 			must(err)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			go runSecuritySLAWorker(ctx, a.s)
+			a.s.health.Expect(selfhealth.SecuritySLA,time.Now())
+		go runSecuritySLAWorker(ctx, a.s)
+		a.s.health.Expect(selfhealth.HardwareSLA,time.Now())
 		go runHardwareSLAWorker(ctx, a.s)
+		a.s.health.Expect(selfhealth.Backlog,time.Now())
 		go runBacklogWorker(ctx, a.s)
-			go func() {
-				for {
-					_, err := deliverOne(context.Background(), a.s, c, args[2], time.Now().UTC())
-					if err != nil {
-						log.Print("notification worker stopped: persistence failure")
-						return
-					}
-					time.Sleep(time.Second)
-				}
-			}()
+			a.s.health.Expect(selfhealth.Notification,time.Now())
+			go runObservedNotificationWorker(ctx,a.s,c,args[2])
 			log.Print("Loopback-only lab with notification worker: ", origin)
 			must(s.ServeTLS(listener, "", ""))
 			return
@@ -877,8 +879,11 @@ func main() {
 		must(err)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
+		a.s.health.Expect(selfhealth.SecuritySLA,time.Now())
 		go runSecuritySLAWorker(ctx, a.s)
+		a.s.health.Expect(selfhealth.HardwareSLA,time.Now())
 		go runHardwareSLAWorker(ctx, a.s)
+		a.s.health.Expect(selfhealth.Backlog,time.Now())
 		go runBacklogWorker(ctx, a.s)
 		log.Print("Loopback-only lab: ", origin)
 		must(s.ServeTLS(listener, "", ""))

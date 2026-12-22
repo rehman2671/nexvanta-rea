@@ -1,6 +1,7 @@
 package main
 
 import (
+ "eop.local/s1lab/internal/selfhealth"
  "context"
  "html/template"
  "log"
@@ -165,11 +166,13 @@ func runHardwareSLAScan(s *store,now time.Time)(int,bool,error){
  return count,blocked,nil
 }
 func runHardwareSLAWorker(ctx context.Context,s *store){
+ defer s.health.Stop(selfhealth.HardwareSLA)
  ticker:=time.NewTicker(hardwareSLAInterval);defer ticker.Stop()
  for{
   if ctx.Err()!=nil{return}
-  _,blocked,e:=runHardwareSLAScan(s,time.Now().UTC())
-  if e!=nil{log.Print("hardware SLA scan: persistence failure")}else if blocked{log.Print("hardware SLA scan: queue blocked or identity conflict")}
+  s.observeCycle(selfhealth.HardwareSLA,func()selfhealth.Outcome{
+ _,blocked,e:=runHardwareSLAScan(s,time.Now().UTC());if e!=nil{log.Print("hardware SLA scan: persistence failure");return selfhealth.Failed};if blocked{log.Print("hardware SLA scan: queue blocked or identity conflict");return selfhealth.Blocked};return selfhealth.OK
+ })
   select{case <-ctx.Done():return;case <-ticker.C:}
  }
 }

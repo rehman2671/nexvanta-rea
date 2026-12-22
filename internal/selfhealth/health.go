@@ -1,0 +1,76 @@
+package selfhealth
+
+import (
+ "sync"
+ "time"
+)
+
+type Component int
+const (
+ Persistence Component = iota
+ Ingestion
+ Notification
+ SecuritySLA
+ HardwareSLA
+ Backlog
+ componentCount
+)
+type Outcome string
+const (
+ OK Outcome="ok"
+ Idle Outcome="idle"
+ Blocked Outcome="blocked"
+ Failed Outcome="failed"
+ Rejected Outcome="request_rejected"
+)
+var names=[componentCount]string{"persistence","ingestion","notification_worker","security_sla_worker","hardware_sla_worker","backlog_worker"}
+var freshness=[componentCount]time.Duration{0,0,10*time.Second,150*time.Second,150*time.Second,150*time.Second}
+type record struct {
+ expected, stopped bool
+ expectedAt, lastStart, lastFinish time.Time
+ active, completed, failures, blocked, rejected uint64
+ outcome Outcome
+ lastMS, maxMS int64
+}
+type Registry struct { mu sync.Mutex; records [componentCount]record }
+func inc(v *uint64){if *v!=^uint64(0){*v++}}
+func (r *Registry) Expect(c Component,now time.Time){if c<Notification||c>=componentCount{return};r.mu.Lock();defer r.mu.Unlock();v:=&r.records[c];if !v.expected{v.expected=true;v.expectedAt=now}}
+func (r *Registry) Begin(c Component,now time.Time){if c<0||c>=componentCount{return};r.mu.Lock();defer r.mu.Unlock();v:=&r.records[c];inc(&v.active);v.lastStart=now}
+func (r *Registry) Finish(c Component,outcome Outcome,start,now time.Time){if c<0||c>=componentCount{return};r.mu.Lock();defer r.mu.Unlock();v:=&r.records[c];if v.active==0{return};v.active--;inc(&v.completed);switch outcome{case Failed:inc(&v.failures);case Blocked:inc(&v.blocked);case Rejected:inc(&v.rejected)};v.lastFinish=now;v.outcome=outcome;v.lastMS=now.Sub(start).Milliseconds();if v.lastMS<0{v.lastMS=0};if v.lastMS>v.maxMS{v.maxMS=v.lastMS}}
+func (r *Registry) Stop(c Component){if c<Notification||c>=componentCount{return};r.mu.Lock();defer r.mu.Unlock();r.records[c].stopped=true}
+type Row struct {
+ Component string `json:"component"`
+ Status string `json:"status"`
+ LastOutcome Outcome `json:"last_outcome,omitempty"`
+ LastStarted *time.Time `json:"last_started,omitempty"`
+ LastFinished *time.Time `json:"last_finished,omitempty"`
+ Active uint64 `json:"active"`
+ Completed uint64 `json:"completed"`
+ Failures uint64 `json:"failures"`
+ Blocked uint64 `json:"blocked"`
+ Rejected uint64 `json:"rejected"`
+ LastDurationMS int64 `json:"last_duration_ms"`
+ MaxDurationMS int64 `json:"max_duration_ms"`
+}
+type Report struct { AsOf time.Time `json:"as_of"`; Rows []Row `json:"components"`; Limitation string `json:"limitation"` }
+func stamp(t time.Time)*time.Time{if t.IsZero(){return nil};v:=t.UTC();return &v}
+func (r *Registry) Report(now time.Time)Report{
+ r.mu.Lock();defer r.mu.Unlock()
+ out:=Report{AsOf:now.UTC(),Rows:[]Row{},Limitation:"Process-local observations reset on restart. Idle work is not receiver availability. Rejected ingestion requests are not internal failures. No independent liveness probe or persistence integrity guarantee."}
+ for c,v:=range r.records{
+  row:=Row{Component:names[c],Status:"not_observed",LastOutcome:v.outcome,LastStarted:stamp(v.lastStart),LastFinished:stamp(v.lastFinish),Active:v.active,Completed:v.completed,Failures:v.failures,Blocked:v.blocked,Rejected:v.rejected,LastDurationMS:v.lastMS,MaxDurationMS:v.maxMS}
+  baseline:=v.lastFinish;if baseline.IsZero(){baseline=v.expectedAt}
+  switch {
+  case v.stopped:row.Status="stopped"
+  case c>=int(Notification)&&!v.expected:row.Status="not_configured"
+  case now.Before(v.lastStart)||now.Before(v.lastFinish):row.Status="clock_conflict"
+  case freshness[c]>0&&!baseline.IsZero()&&now.Sub(baseline)>freshness[c]:row.Status="stale"
+  case v.outcome==Failed:row.Status="last_cycle_failed"
+  case v.outcome==Blocked:row.Status="blocked"
+  case v.active>0:row.Status="processing"
+  case v.completed>0:row.Status="observed"
+  }
+  out.Rows=append(out.Rows,row)
+ }
+ return out
+}

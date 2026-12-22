@@ -1,6 +1,7 @@
 package main
 
 import (
+ "eop.local/s1lab/internal/selfhealth"
  "context"
  "html/template"
  "log"
@@ -23,9 +24,10 @@ func sampleBacklog(s *store)error{
  return s.save(next)
 }
 func runBacklogWorker(ctx context.Context,s *store){
+ defer s.health.Stop(selfhealth.Backlog)
  for {
   if ctx.Err()!=nil{return}
-  if err:=sampleBacklog(s);err!=nil{log.Print("notification backlog sample unavailable")}
+  s.observeCycle(selfhealth.Backlog,func()selfhealth.Outcome{if err:=sampleBacklog(s);err!=nil{log.Print("notification backlog sample unavailable");return selfhealth.Failed};return selfhealth.OK})
   timer:=time.NewTimer(backloghealth.Interval)
   select{case <-ctx.Done():timer.Stop();return;case <-timer.C:}
  }
