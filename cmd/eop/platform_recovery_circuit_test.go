@@ -89,12 +89,12 @@ func TestRecoveryCircuitLatchPersistsAcrossEviction(t *testing.T) {
  if restored.s.WorkerRecovery.CircuitOpenedBy!=2{t.Fatal(restored.s.WorkerRecovery)}
  records:=make([]WorkerRecoveryRecord,workerRecoveryLimit)
  for i:=range records{
-  at:=now.Add(-40*time.Minute).Add(time.Duration(i)*time.Minute)
+  at:=now.Add(-70*time.Minute).Add(time.Duration(i)*time.Minute)
   records[i]=recoveryOutcome(uint64(i+3),"worker_progress_observed",at)
  }
- evicted:=WorkerRecoveryLedger{Sequence:34,Evicted:2,CircuitOpenedBy:2,Records:records}
+ evicted:=WorkerRecoveryLedger{Sequence:workerRecoveryLimit+2,Evicted:2,CircuitOpenedBy:2,Records:records}
  circuit:=buildRecoveryCircuit(evicted,now)
  if circuit.Status!="open"||circuit.OpenedBy!=2||circuit.ConsecutiveUnsuccessful<recoveryFailureThreshold{t.Fatal(circuit)}
- reviewed,ok:=reviewRecoveryCircuit(evicted,RecoveryReviewRequest{34,0,"operator_review_completed",true},now)
+ reviewed,ok:=reviewRecoveryCircuit(evicted,RecoveryReviewRequest{workerRecoveryLimit+2,0,"operator_review_completed",true},now)
  if !ok||reviewed.CircuitOpenedBy!=0||buildRecoveryCircuit(reviewed,now).Status!="closed"{t.Fatal(reviewed,ok)}
 }
