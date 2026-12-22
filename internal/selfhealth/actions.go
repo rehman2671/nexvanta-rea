@@ -38,7 +38,8 @@ type ProposalTransition struct {
 }
 func governedAction(a string)bool{return a=="record_action"||a=="retry_action"||a=="close"}
 func validActionLedger(l ActionLedger,now time.Time)bool{
- if now.IsZero()||len(l.Active)>ProposalLimit||len(l.History)>ProposalHistoryLimit{return false}
+ retained:=uint64(len(l.Active)+len(l.History))
+ if now.IsZero()||len(l.Active)>ProposalLimit||len(l.History)>ProposalHistoryLimit||retained>l.Sequence||l.Sequence-retained!=l.Evicted{return false}
  ids:=map[uint64]bool{};tasks:=map[uint64]bool{}
  for group,items:=range [][]ActionProposal{l.Active,l.History}{for _,p:=range items{
   if p.ID==0||p.ID>l.Sequence||ids[p.ID]||p.TaskID==0||p.TaskRevision<2||p.TaskRevision==^uint64(0)||!governedAction(p.Action)||p.CreatedAt.IsZero()||p.CreatedAt.After(now){return false};ids[p.ID]=true
