@@ -37,7 +37,7 @@ func notifierDBAllowed(ctx context.Context,db *sql.DB)error{
  FROM pg_catalog.pg_roles r WHERE r.rolname=session_user`).Scan(&allowed)
  if e!=nil || !allowed{return errors.New("dedicated notification login required")}
  var version int
- if e=db.QueryRowContext(ctx,"SELECT max(version) FROM nexvanta.schema_version").Scan(&version);e!=nil || version!=18{return errors.New("expected schema version 18")}
+ if e=db.QueryRowContext(ctx,"SELECT max(version) FROM nexvanta.schema_version").Scan(&version);e!=nil || version!=19{return errors.New("expected schema version 19")}
  return nil
 }
 func claimWarningDelivery(ctx context.Context,db *sql.DB)(warningDelivery,bool,error){
