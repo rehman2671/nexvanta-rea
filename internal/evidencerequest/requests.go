@@ -24,6 +24,7 @@ type Request struct {
  Status string `json:"status"`
  FinishedAt *time.Time `json:"finished_at,omitempty"`
  Evidence *Observation `json:"evidence,omitempty"`
+ Delivery *Delivery `json:"delivery,omitempty"`
 }
 type Ledger struct {
  Sequence uint64 `json:"sequence"`
@@ -58,6 +59,7 @@ func Validate(l Ledger,now time.Time)bool{
  seen:=map[[4]string]bool{};var last uint64
  for _,r:=range l.Records{
   if r.ID<=last||r.ID>l.Sequence||!validIdentity(r.DeviceID)||(r.Source!="native"&&r.Source!="synthetic")||!Allowed(r.Hypothesis,r.Stream)||r.OpenedAt.IsZero()||r.OpenedAt.After(now){return false};last=r.ID
+  if !validDelivery(r,now){return false}
   switch r.Status{
   case "awaiting_snapshot":
    k:=[4]string{r.DeviceID,r.Source,r.Stream,r.Hypothesis};if seen[k]||r.Revision!=1||r.FinishedAt!=nil||r.Evidence!=nil{return false};seen[k]=true
@@ -71,7 +73,7 @@ func Validate(l Ledger,now time.Time)bool{
 func Open(l Ledger,r Request,now time.Time)(Ledger,Request,error){
  bad:=func()(Ledger,Request,error){return l,Request{},errors.New("request admission rejected")}
  if !Validate(l,now)||l.Sequence==^uint64(0){return bad()}
- r.ID=l.Sequence+1;r.Revision=1;r.OpenedAt=now;r.Status="awaiting_snapshot";r.FinishedAt=nil;r.Evidence=nil
+ r.ID=l.Sequence+1;r.Revision=1;r.OpenedAt=now;r.Status="awaiting_snapshot";r.FinishedAt=nil;r.Evidence=nil;r.Delivery=nil
  next:=l;next.Records=append([]Request{},l.Records...)
  if len(next.Records)==Limit{
   i:=-1;for j,v:=range next.Records{if v.Status!="awaiting_snapshot"{i=j;break}}
