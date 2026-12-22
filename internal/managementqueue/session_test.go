@@ -3,6 +3,7 @@ package managementqueue
 import (
  "context"
  "database/sql"
+ "fmt"
  "database/sql/driver"
  "net/http"
  "net/http/httptest"
@@ -76,9 +77,8 @@ func TestSessionCapacityAndPendingRevocation(t *testing.T){
 }
 
 func TestBrokerOutstandingLeaseBound(t *testing.T){
- p:=Principal{Tenant:dev(1),Login:"nx_test_manager",Role:"manager",OID:42}
  calls:=0
- b,e:=NewSessionBroker(func(context.Context,Principal)(*sql.DB,func(),error){
+ b,e:=NewSessionBroker(func(_ context.Context,p Principal)(*sql.DB,func(),error){
   calls++
   db:=sql.OpenDB(bindingConnector{connector{&fixture{}},p,true})
   return db,func(){db.Close()},nil
@@ -87,12 +87,14 @@ func TestBrokerOutstandingLeaseBound(t *testing.T){
  b.now=func()time.Time{return now}
  var leases []func()
  for i:=0;i<brokerParallel;i++{
+  p:=Principal{Tenant:dev(1),Login:fmt.Sprintf("nx_test_%d",i),Role:"manager",OID:int64(100+i)}
   c,e:=b.Issue(p);if e!=nil{t.Fatal(e)}
   _,release,e:=b.Resolve(context.Background(),sessionRequest(c));if e!=nil{t.Fatal(e)}
   leases=append(leases,release);t.Cleanup(release)
   if i%2==0&&!b.Revoke(c.Value){t.Fatal("revoke")}
  }
  now=now.Add(sessionIdle)
+ p:=Principal{Tenant:dev(1),Login:"nx_test_extra",Role:"manager",OID:1000}
  c,e:=b.Issue(p);if e!=nil{t.Fatal(e)}
  if db,release,e:=b.Resolve(context.Background(),sessionRequest(c));e==nil||db!=nil||release!=nil{t.Fatal("expired or revoked leases bypassed broker cap")}
  if calls!=brokerParallel{t.Fatal("saturated broker called provider")}

@@ -18,6 +18,7 @@ const sessionLimit=128
 const sessionIdle=15*time.Minute
 const sessionLifetime=8*time.Hour
 const sessionParallel=4
+const principalParallel=4
 // Limit pending and admitted leases across all records, including revoked or expired records.
 const brokerParallel=32
 
@@ -42,13 +43,14 @@ type SessionBroker struct{
  mu sync.Mutex
  records map[[32]byte]*sessionRecord
  outstanding int
+ activeByOID map[int64]int
  audit sessionAudit
  acquire PrincipalPool
  now func()time.Time
 }
 func NewSessionBroker(acquire PrincipalPool)(*SessionBroker,error){
  if acquire==nil{return nil,errSession}
- return &SessionBroker{records:make(map[[32]byte]*sessionRecord),acquire:acquire,now:time.Now},nil
+ return &SessionBroker{records:make(map[[32]byte]*sessionRecord),activeByOID:make(map[int64]int),acquire:acquire,now:time.Now},nil
 }
 func sessionDigest(token string)([32]byte,bool){
  var zero [32]byte
@@ -108,16 +110,17 @@ func(b *SessionBroker)Resolve(ctx context.Context,r *http.Request)(*sql.DB,func(
  now:=b.now().UTC();b.prune(now)
  s:=b.records[digest]
  if s==nil{b.mu.Unlock();b.observe(auditUnknownSession);return nil,nil,errSession}
- if s.active>=sessionParallel||b.outstanding>=brokerParallel{b.mu.Unlock();b.observe(auditPressure);return nil,nil,errSession}
+ if s.active>=sessionParallel||b.outstanding>=brokerParallel||b.activeByOID[s.principal.OID]>=principalParallel{b.mu.Unlock();b.observe(auditPressure);return nil,nil,errSession}
  s.active++
  b.outstanding++
  p:=s.principal
+ b.activeByOID[p.OID]++
  b.mu.Unlock()
  var once sync.Once
  var releasePool func()
  release:=func(){once.Do(func(){
   if releasePool!=nil{releasePool()}
-  b.mu.Lock();s.active--;b.outstanding--;b.mu.Unlock()
+  b.mu.Lock();s.active--;b.outstanding--;b.activeByOID[p.OID]--;if b.activeByOID[p.OID]==0{delete(b.activeByOID,p.OID)};b.mu.Unlock()
  })}
  db,done,e:=b.acquire(ctx,p);releasePool=done
  if e!=nil||db==nil||done==nil{b.observe(auditProviderFailure);release();return nil,nil,errSession}
