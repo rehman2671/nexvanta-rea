@@ -30,3 +30,21 @@ func TestReviewedClosure(t *testing.T){
  if _,_,e=CloseReviewedCase(l,1,s.Revision,bad);e==nil{t.Fatal("stale observation")}
  old:=l;l,s,e=CloseReviewedCase(l,1,s.Revision,proof);if e!=nil||s.ClosedAt==nil||s.Case.Closure==nil||old.Sessions[0].Case.Closure!=nil||!Validate(l,proof.ReviewedAt){t.Fatal(s,e)}
 }
+
+func TestReviewedClosureRequiresPostMaintenanceObservation(t *testing.T){
+ l,s,n:=operationsFixture(t)
+ opened:=n.Add(-time.Minute)
+ s.Case.Link.TaskID=9;s.Case.Link.TaskRule="latency_growth";s.Case.Link.TaskOpenedAt=&opened
+ l.Sessions[0]=s
+ now:=n.Add(time.Second)
+ l,s,err:=ApplyCaseOperation(l,1,CaseOperation{s.Revision,"assign","ops",""},now);if err!=nil{t.Fatal(err)}
+ now=now.Add(time.Second)
+ l,s,err=ApplyResponsibility(l,1,ResponsibilityRequest{s.Revision,"owner_accepted","ops"},now);if err!=nil{t.Fatal(err)}
+ recovery:=now.Add(time.Second);restored:=recovery.Add(500*time.Millisecond);capture:=fixture(restored.Add(500*time.Millisecond))
+ l,s,err=Apply(l,1,Change{s.Revision,"capture",""},&capture,capture.At);if err!=nil{t.Fatal(err)}
+ l,s,err=RecordAssessment(l,1,AssessmentRequest{s.Revision,"unknown","Cause remains unknown"},capture.At.Add(time.Second));if err!=nil{t.Fatal(err)}
+ proof:=ClosureEvidence{RecoveredAt:recovery,TaskRestoredAt:&restored,LastFinished:recovery,CaptureAt:capture.At,ReviewedAt:s.UpdatedAt.Add(time.Second)}
+ if ClosureReady(s,proof){t.Fatal("accepted health observation that predates maintenance restoration")}
+ proof.LastFinished=restored.Add(time.Second)
+ if !ClosureReady(s,proof){t.Fatal("rejected post-maintenance health observation")}
+}
