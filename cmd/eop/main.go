@@ -355,6 +355,8 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		fields = []string{"expected_revision", "approve_minimized_sharing"}
 	case *DiagnosticAssistantRequest:
 		fields = []string{"question", "device_id"}
+	case *NotificationRedriveRequest:
+		fields = []string{"expected_revision","reason"}
 	case *MaintenanceRequest:
 		fields = []string{"expected_revision", "action", "assignee", "disposition"}
 	case *SecurityWorkflowRequest:
@@ -629,6 +631,7 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/alert-center", a.getAlertCenter)
 	m.HandleFunc("GET /lab/alert-center-report", a.alertCenterPage)
 	m.HandleFunc("GET /lab/notifications", a.getNotifications)
+	m.HandleFunc("POST /lab/notifications/{id}/redrive", a.redriveNotification)
 	m.HandleFunc("GET /lab/incidents-report", a.incidentsPage)
 	m.HandleFunc("GET /lab/capacity/{id}", a.getCapacity)
 	m.HandleFunc("GET /lab/capacity-report/{id}", a.capacityPage)

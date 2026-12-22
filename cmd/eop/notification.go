@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"eop.local/s1lab/internal/deliveryaudit"
 	"encoding/json"
 	"errors"
 	"net"
@@ -13,9 +14,10 @@ import (
 )
 
 const notificationLimit = 256
-const notificationAttempts = 5
+const notificationAttempts = deliveryaudit.MaxAttempts
 
 type Notification struct {
+	DeliveryAudit deliveryaudit.Audit `json:"delivery_audit"`
 	HardwareSLADueAt *time.Time `json:"hardware_sla_due_at,omitempty"`
 	SecuritySLADueAt *time.Time `json:"security_sla_due_at,omitempty"`
 	SecurityCVE string `json:"security_cve,omitempty"`
@@ -171,6 +173,7 @@ func deliverOne(ctx context.Context, s *store, c *http.Client, target string, no
 				}
 			}
 			if !blocked {
+				if !deliveryaudit.CanAttempt(n.DeliveryAudit,n.Attempts,now) {s.mu.Unlock();return false,errors.New("invalid delivery audit; worker stopped")}
 				v := n
 				selected = &v
 				break
@@ -190,7 +193,7 @@ func deliverOne(ctx context.Context, s *store, c *http.Client, target string, no
 		if n.ID != selected.ID {
 			continue
 		}
-		if n.Status != "pending" || n.Attempts != selected.Attempts {
+		if n.Status != "pending" || n.Attempts != selected.Attempts || n.DeliveryAudit.Revision != selected.DeliveryAudit.Revision {
 			return true, errors.New("notification changed concurrently")
 		}
 		n.Attempts++
@@ -204,6 +207,9 @@ func deliverOne(ctx context.Context, s *store, c *http.Client, target string, no
 		} else {
 			n.NextAttempt = now.Add(time.Duration(1<<uint(n.Attempts-1)) * 5 * time.Second)
 		}
+		audit,e:=deliveryaudit.RecordAttempt(n.DeliveryAudit,selected.Attempts,n.Status,result.label,now)
+		if e!=nil{return true,e}
+		n.DeliveryAudit=audit
 		next.Notifications[i] = n
 		return true, s.save(next)
 	}
