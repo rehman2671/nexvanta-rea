@@ -382,14 +382,14 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	case *DiagnosticAssistantRequest:
 		fields = []string{"question", "device_id"}
 	case *selfhealth.PreventiveAction:
- fields=[]string{"expected_revision","action","assignee"}
- optional["assignee"]=true
- case *WorkerRecoveryRequest:
- fields=[]string{"policy","expected_stop_token","confirm"}
- case *selfhealth.ProposalRequest:
- fields=[]string{"task_id","task_revision","action"}
- case *selfhealth.ProposalTransition:
- fields=[]string{"expected_revision","action"}
+		fields = []string{"expected_revision", "action", "assignee"}
+		optional["assignee"] = true
+	case *WorkerRecoveryRequest:
+		fields = []string{"policy", "expected_stop_token", "confirm"}
+	case *selfhealth.ProposalRequest:
+		fields = []string{"task_id", "task_revision", "action"}
+	case *selfhealth.ProposalTransition:
+		fields = []string{"expected_revision", "action"}
  case *NotificationRedriveRequest:
 		fields = []string{"expected_revision","reason"}
 	case *MaintenanceRequest:
