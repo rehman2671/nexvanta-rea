@@ -27,6 +27,7 @@ type CaseRequirement struct {
  DueAt time.Time `json:"due_at"`
  Status string `json:"status"`
  EscalatedAt *time.Time `json:"escalated_at,omitempty"`
+ NoticeQueuedAt *time.Time `json:"notice_queued_at,omitempty"`
 }
 type CaseReview struct {
  ID uint64 `json:"id"`
@@ -80,6 +81,7 @@ func ReviewCase(s Session,now time.Time)CaseReview{
   req:=CaseRequirement{Kind:k,DueAt:c.Link.LinkedAt.Add(due[i]),Status:"pending"}
   if done[i]{req.Status="recorded"}else if s.ClosedAt!=nil{req.Status="closed_unmet"}else if !now.Before(req.DueAt){req.Status="overdue";r.Overdue++}
   for _,e:=range c.Escalations{if e.Milestone==k{stamp:=e.At;req.EscalatedAt=&stamp}}
+  for _,n:=range c.Notices{if n.Milestone==k{stamp:=n.QueuedAt;req.NoticeQueuedAt=&stamp}}
   r.Requirements=append(r.Requirements,req)
  }
  for _,req:=range r.Requirements{if req.Status=="overdue"{for i,k:=range requirementKinds{if req.Kind==k{r.NextCheck=checks[i]}};return r}}
