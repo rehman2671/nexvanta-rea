@@ -26,6 +26,7 @@ func projectAlert(n Notification)alertcenter.Item{
  case fleetIncidentRule:domain,path="fleet","/lab/fleet-incidents"
  case securityIncidentRule:domain,path="security","/lab/security-incidents-report"
  case securitySLARule:domain,path="security","/lab/security-sla-report";due=n.SecuritySLADueAt
+ case caseSLARule:domain,path="platform","/lab/diagnostic-case-queue-report";due=n.CaseSLADueAt
  case platformPreventiveRule:domain,path="platform","/lab/platform-preventive-report";due=n.PlatformPreventiveDueAt
  default:
   if isHardwareOpeningRule(n.Rule){
