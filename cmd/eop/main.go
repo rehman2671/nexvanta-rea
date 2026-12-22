@@ -761,7 +761,7 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/diagnostic-sessions/{id}/closure-review", a.getCaseClosurePreflight)
 	m.HandleFunc("GET /lab/diagnostic-case-queue", a.getCaseQueue)
 	m.HandleFunc("GET /lab/platform-problems", a.getPlatformProblems)
-	m.HandleFunc("GET /lab/platform-management", a.getManagementReport)
+	m.HandleFunc("GET /lab/platform-management", a.getPlatformManagementReport)
 	m.HandleFunc("GET /lab/platform-management-report", a.platformManagementPage)
 	m.HandleFunc("GET /lab/platform-objectives", a.getObjectives)
 	m.HandleFunc("GET /lab/platform-objectives-report", a.objectivesPage)
