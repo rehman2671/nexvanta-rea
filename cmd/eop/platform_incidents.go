@@ -30,6 +30,7 @@ func runPlatformIncidentWorker(ctx context.Context,s *store){
  ticker:=time.NewTicker(selfhealth.IncidentInterval);defer ticker.Stop()
  for ctx.Err()==nil{
   if err:=scanPlatformIncidents(s);err!=nil{log.Print("platform incident scan failed")}
+  if err:=scanPlatformPreventive(s);err!=nil{log.Print("platform preventive scan failed")}
   select{case <-ctx.Done():return;case <-ticker.C:}
  }
 }

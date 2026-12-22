@@ -126,6 +126,7 @@ type Device struct {
 	CapacityIncidentHistory []CapacityIncident   `json:"capacity_incident_history,omitempty"`
 }
 type State struct {
+ PlatformPreventive selfhealth.PreventiveLedger `json:"platform_preventive,omitempty"`
  PlatformIncidents selfhealth.Ledger `json:"platform_incidents,omitempty"`
 	DeliveryArchive deliveryaudit.Archive `json:"delivery_archive"`
 	DeliveryChannel channelhealth.State `json:"delivery_channel_health,omitempty"`
@@ -153,6 +154,8 @@ type store struct {
  healthEpoch string
  incidentScanAt time.Time
  incidentScanStatus string
+ preventiveScanAt time.Time
+ preventiveScanStatus string
 	mu  sync.Mutex
 	dir string
 	s   State
@@ -347,6 +350,7 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	}
 	// Reject missing/null/duplicate top-level fields before typed decoding.
 	var fields []string
+	optional := map[string]bool{}
 	switch v.(type) {
 	case *Enrollment:
 		fields = []string{"csr_pem", "proof"}
@@ -382,6 +386,9 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		fields = []string{"expected_revision", "action", "assignee", "disposition"}
 	case *LifecycleRequest:
 		fields = []string{"expected_revision", "action", "note"}
+	case *selfhealth.PreventiveAction:
+		fields = []string{"expected_revision", "action", "assignee"}
+		optional["assignee"] = true
 	case *Heartbeat:
 		fields = []string{"device_id", "boot_id", "version", "capabilities", "policy_revision", "spool_depth"}
 	default:
@@ -409,12 +416,12 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		}
 		seen[name] = true
 	}
-	if len(seen) != len(fields) {
+	if len(seen) > len(fields) {
 		fail(w, 400, "required fields mismatch")
 		return false
 	}
 	for _, field := range fields {
-		if !seen[field] {
+		if !seen[field] && !optional[field] {
 			fail(w, 400, "required field missing")
 			return false
 		}
@@ -655,6 +662,9 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/notification-backlog", a.getBacklog)
 	m.HandleFunc("GET /lab/platform-health", a.getPlatformHealth)
  m.HandleFunc("GET /lab/platform-risk",a.getPlatformRisk)
+ m.HandleFunc("GET /lab/platform-preventive",a.getPlatformPreventive)
+ m.HandleFunc("GET /lab/platform-preventive-report",a.platformPreventivePage)
+ m.HandleFunc("POST /lab/platform-preventive/{id}/workflow",a.changePlatformPreventive)
  m.HandleFunc("GET /lab/platform-risk-report",a.platformRiskPage)
  m.HandleFunc("GET /lab/platform-incidents",a.getPlatformIncidents)
  m.HandleFunc("GET /lab/platform-correlation",a.getPlatformCorrelation)
