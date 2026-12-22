@@ -655,6 +655,7 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/notification-backlog", a.getBacklog)
 	m.HandleFunc("GET /lab/platform-health", a.getPlatformHealth)
  m.HandleFunc("GET /lab/platform-incidents",a.getPlatformIncidents)
+ m.HandleFunc("GET /lab/platform-correlation",a.getPlatformCorrelation)
  m.HandleFunc("GET /lab/platform-incidents-report",a.platformIncidentPage)
 	m.HandleFunc("GET /lab/platform-health-report", a.platformHealthPage)
 	m.HandleFunc("GET /lab/notification-backlog-report", a.backlogPage)
