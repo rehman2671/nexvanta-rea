@@ -156,6 +156,8 @@ type State struct {
 	Notifications []Notification    `json:"notifications,omitempty"`
 }
 type store struct {
+ objectiveScanAt time.Time
+ objectiveScanStatus string
  caseScanAt time.Time
  caseScanStatus string
  recovery workerRecoveryRuntime
@@ -763,6 +765,7 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/platform-objectives-report", a.objectivesPage)
 	m.HandleFunc("POST /lab/platform-objectives", a.openProblemObjective)
 	m.HandleFunc("POST /lab/platform-objectives/{id}/finish", a.finishProblemObjective)
+	m.HandleFunc("POST /lab/platform-objectives/{id}/cancel", a.cancelProblemObjective)
 	m.HandleFunc("GET /lab/platform-problems-report", a.platformProblemsPage)
 	m.HandleFunc("GET /lab/diagnostic-case-queue-report", a.caseQueuePage)
 	m.HandleFunc("POST /lab/diagnostic-sessions/{id}/assessment", a.assessDiagnosticCase)
