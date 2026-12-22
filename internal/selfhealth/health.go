@@ -61,6 +61,15 @@ type Report struct { AsOf time.Time `json:"as_of"`; Rows []Row `json:"components
 func stamp(t time.Time)*time.Time{if t.IsZero(){return nil};v:=t.UTC();return &v}
 func (r *Registry) Report(now time.Time)Report{
  r.mu.Lock();defer r.mu.Unlock()
+ return r.reportLocked(now)
+}
+// Snapshot uses one registry lock and reference time for both projections.
+func (r *Registry) Snapshot()(Report,RiskReport){
+ r.mu.Lock();defer r.mu.Unlock()
+ now:=time.Now().UTC()
+ return r.reportLocked(now),r.riskLocked(now)
+}
+func (r *Registry) reportLocked(now time.Time)Report{
  out:=Report{AsOf:now.UTC(),Rows:[]Row{},Limitation:"Process-local observations reset on restart. Idle work is not receiver availability. Rejected ingestion requests are not internal failures. No independent liveness probe or persistence integrity guarantee."}
  for c,v:=range r.records{
   row:=Row{Component:names[c],Status:"not_observed",LastOutcome:v.outcome,LastStarted:stamp(v.lastStart),LastFinished:stamp(v.lastFinish),Active:v.active,Completed:v.completed,Failures:v.failures,FailureStreak:v.failureStreak,BlockedStreak:v.blockedStreak,GoodStreak:v.goodStreak,Blocked:v.blocked,Rejected:v.rejected,LastDurationMS:v.lastMS,MaxDurationMS:v.maxMS}

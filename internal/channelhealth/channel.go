@@ -305,3 +305,6 @@ func BuildReport(current State, pending, due int, oldest *time.Time, now time.Ti
 	}
 	return r
 }
+
+// ValidateState checks retained channel metadata without claiming a receiver observation.
+func ValidateState(s State,now time.Time)error{return validate(s,now)}

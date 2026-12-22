@@ -84,3 +84,6 @@ func Evaluate(l Ledger,report Report,epoch string)(Ledger,bool,error){
  }
  return next,changed,nil
 }
+
+// ValidateIncidentLedger checks persisted incident metadata without changing it.
+func ValidateIncidentLedger(l Ledger,now time.Time)error{return validateLedger(l,now)}

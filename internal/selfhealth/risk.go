@@ -70,6 +70,9 @@ func stats(a,b riskBucket)RiskWindowStats{
 // Each minute needs actual work evidence; idle/rejected cycles are excluded.
 func(r *Registry) Risk(now time.Time)RiskReport{
  r.mu.Lock();defer r.mu.Unlock()
+ return r.riskLocked(now)
+}
+func(r *Registry) riskLocked(now time.Time)RiskReport{
  end:=now.UTC().Truncate(RiskWindow)
  out:=RiskReport{AsOf:now.UTC(),WindowEnd:end,Rows:[]RiskRow{},Limitation:"Process-local observed completion windows, reset on restart. Idle and rejected cycles excluded; latency includes successful work only. Thresholds are provisional, not failure probabilities or uptime guarantees. No missing windows reconstructed."}
  for i,v:=range r.records{
