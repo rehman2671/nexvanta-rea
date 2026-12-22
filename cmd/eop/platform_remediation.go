@@ -163,7 +163,13 @@ func scanWorkerRecovery(s *store)error{
   case !now.Before(r.AuthorizedAt.Add(recoveryVerificationDeadline)):status="verification_timed_out"
   case row.Completed>=r.BaselineCompleted&&row.Completed-r.BaselineCompleted>=2&&row.GoodStreak>=2&&row.LastFinished!=nil&&row.LastFinished.After(r.AuthorizedAt)&&row.Status=="observed":status="worker_progress_observed"
   }
-  if status!=""{stamp:=now;r.Status=status;r.VerifiedAt=&stamp;l.Records[i]=r;changed=true}
+  if status!=""{
+   stamp:=now;r.Status=status;r.VerifiedAt=&stamp;l.Records[i]=r;changed=true
+   if l.CircuitOpenedBy==0 {
+    circuit:=buildRecoveryCircuit(l,now)
+    if circuit.Status=="open"&&circuit.OpenedBy!=0 {l.CircuitOpenedBy=circuit.OpenedBy}
+   }
+  }
  }
  if l.CircuitOpenedBy==0 {
   circuit:=buildRecoveryCircuit(l,now)
