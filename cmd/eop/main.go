@@ -675,6 +675,8 @@ func (a *app) routes() http.Handler {
  m.HandleFunc("GET /lab/platform-command",a.getPlatformCommand)
  m.HandleFunc("GET /lab/platform-actions",a.getPlatformActions)
  m.HandleFunc("GET /lab/platform-remediation",a.getWorkerRecovery)
+ m.HandleFunc("GET /lab/platform-remediation-knowledge",a.getRemediationKnowledge)
+ m.HandleFunc("GET /lab/platform-remediation-knowledge-report",a.remediationKnowledgePage)
  m.HandleFunc("GET /lab/platform-remediation-report",a.workerRecoveryPage)
  m.HandleFunc("POST /lab/platform-remediation",a.executeWorkerRecovery)
 	m.HandleFunc("POST /lab/platform-remediation/review",a.reviewWorkerRecovery)
