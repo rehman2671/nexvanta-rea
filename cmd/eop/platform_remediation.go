@@ -29,6 +29,8 @@ type WorkerRecoveryLedger struct{
  Sequence uint64 `json:"sequence"`
  Evicted uint64 `json:"evicted"`
  Records []WorkerRecoveryRecord `json:"records,omitempty"`
+ Review RecoveryReview `json:"review,omitempty"`
+ CircuitOpenedBy uint64 `json:"circuit_opened_by,omitempty"`
 }
 type workerRecoveryRuntime struct{
  ctx context.Context
@@ -60,12 +62,27 @@ func validRecoveryLedger(l WorkerRecoveryLedger,now time.Time)bool{
   seen[r.StopToken]=true;last=r.AuthorizedAt
   switch r.Status{
   case "restart_authorized":if r.VerifiedAt!=nil{return false}
-  case "worker_progress_observed","worker_stopped_again","execution_unverified_after_process_change":
+  case "worker_progress_observed","worker_stopped_again","verification_timed_out","execution_unverified_after_process_change":
    if r.VerifiedAt==nil||r.VerifiedAt.Before(r.AuthorizedAt)||r.VerifiedAt.After(now){return false}
+   if r.Status=="verification_timed_out"&&r.VerifiedAt.Before(r.AuthorizedAt.Add(recoveryVerificationDeadline)){return false}
   default:return false
   }
  }
- return true
+ if l.CircuitOpenedBy!=0 {
+  if l.CircuitOpenedBy<=l.Review.ThroughSequence||l.CircuitOpenedBy>l.Sequence{return false}
+  found:=false
+  for _,r:=range l.Records {
+   if r.ID==l.CircuitOpenedBy {
+    found=true
+    switch r.Status {
+    case "worker_stopped_again","verification_timed_out","execution_unverified_after_process_change":
+    default:return false
+    }
+   }
+  }
+  if !found&&l.CircuitOpenedBy>l.Evicted{return false}
+ }
+ return validRecoveryReview(l,now)
 }
 // Store lock protects configuration and the complete worker lifetime.
 // The new worker is never launched until the previous function has returned.
@@ -90,6 +107,9 @@ func launchRecoveryWorkerLocked(s *store){
 func recoveryPlanLocked(s *store,now time.Time)WorkerRecoveryPlan{
  w:=s.recovery;p:=WorkerRecoveryPlan{Policy:workerRecoveryPolicy,Attempts:w.attempts}
  reject:=func(reason string)WorkerRecoveryPlan{p.Reason=reason;return p}
+ circuit:=buildRecoveryCircuit(s.s.WorkerRecovery,now)
+ if circuit.Status=="invalid_audit"{return reject("invalid_or_exhausted_recovery_audit")}
+ if circuit.Status=="open"{return reject("remediation_safety_circuit_open")}
  if w.ctx==nil||w.client==nil||w.target==""||w.ctx.Err()!=nil{return reject("worker_not_configured_or_shutting_down")}
  if w.running||w.stopToken==""{return reject("worker_not_fully_stopped")}
  row:=s.health.Report(now).Rows[selfhealth.Notification]
@@ -140,9 +160,23 @@ func scanWorkerRecovery(s *store)error{
   switch{
   case r.ID!=s.recovery.currentID:status="execution_unverified_after_process_change"
   case !s.recovery.running:status="worker_stopped_again"
+  case !now.Before(r.AuthorizedAt.Add(recoveryVerificationDeadline)):status="verification_timed_out"
   case row.Completed>=r.BaselineCompleted&&row.Completed-r.BaselineCompleted>=2&&row.GoodStreak>=2&&row.LastFinished!=nil&&row.LastFinished.After(r.AuthorizedAt)&&row.Status=="observed":status="worker_progress_observed"
   }
-  if status!=""{stamp:=now;r.Status=status;r.VerifiedAt=&stamp;l.Records[i]=r;changed=true}
+  if status!=""{
+   stamp:=now;r.Status=status;r.VerifiedAt=&stamp;l.Records[i]=r;changed=true
+   if l.CircuitOpenedBy==0 {
+    circuit:=buildRecoveryCircuit(l,now)
+    if circuit.Status=="open"&&circuit.OpenedBy!=0 {l.CircuitOpenedBy=circuit.OpenedBy}
+   }
+  }
+ }
+ if l.CircuitOpenedBy==0 {
+  circuit:=buildRecoveryCircuit(l,now)
+  if circuit.Status=="open"&&circuit.OpenedBy!=0 {
+   l.CircuitOpenedBy=circuit.OpenedBy
+   changed=true
+  }
  }
  if !changed{return nil}
  next:=clone(s.s);next.WorkerRecovery=l;return s.saveRaw(next)
@@ -151,6 +185,7 @@ type WorkerRecoveryReport struct{
  AsOf time.Time `json:"as_of"`
  Plan WorkerRecoveryPlan `json:"dry_run"`
  Ledger WorkerRecoveryLedger `json:"audit"`
+ Circuit RecoveryCircuit `json:"safety_circuit"`
  Limitation string `json:"limitation"`
 }
 func(a *app)readWorkerRecovery(w http.ResponseWriter,r *http.Request)(WorkerRecoveryReport,bool){
@@ -159,7 +194,7 @@ func(a *app)readWorkerRecovery(w http.ResponseWriter,r *http.Request)(WorkerReco
  now:=time.Now().UTC();l:=a.s.s.WorkerRecovery
  if !validRecoveryLedger(l,now){fail(w,503,"recovery audit unavailable");return WorkerRecoveryReport{},false}
  l.Records=append([]WorkerRecoveryRecord(nil),l.Records...)
- return WorkerRecoveryReport{now,recoveryPlanLocked(a.s,now),l,"Only the existing configured loopback notification worker can be restarted. Explicit administrator confirmation and current stopped-generation token required. No arbitrary commands, receiver changes, lease clearing or automatic replay. Two fresh successful cycles verify worker progress only, not receiver acceptance or repair. Dry-run does not test disk writes or receiver connectivity. Shared lab-admin identity; bounded audit, not tamper-proof."},true
+ return WorkerRecoveryReport{now,recoveryPlanLocked(a.s,now),l,buildRecoveryCircuit(l,now),"Only the existing configured loopback notification worker can be restarted. Explicit administrator confirmation and current stopped-generation token required. No arbitrary commands, receiver changes, lease clearing or automatic replay. Two fresh successful cycles verify worker progress only, not receiver acceptance or repair. Dry-run does not test disk writes or receiver connectivity. Verification must be observed by the scanner within 30 seconds; timeout is missing confirmation, not proof of a crash. Two consecutive unsuccessful or unverified outcomes open the persisted remediation circuit. Explicit review does not restart a worker, renew its process budget, clear a delivery lease or establish repair. Normal service startup is outside this circuit. Shared lab-admin identity; bounded audit, not tamper-proof."},true
 }
 func(a *app)getWorkerRecovery(w http.ResponseWriter,r *http.Request){if v,ok:=a.readWorkerRecovery(w,r);ok{jsonOut(w,200,v)}}
 func(a *app)executeWorkerRecovery(w http.ResponseWriter,r *http.Request){
@@ -170,5 +205,5 @@ func(a *app)executeWorkerRecovery(w http.ResponseWriter,r *http.Request){
  if code!=202{fail(w,code,"worker recovery not launched; inspect audit and dry-run");return}
  jsonOut(w,202,v)
 }
-var recoveryTemplate=template.Must(template.New("worker-recovery").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Safe platform remediation</title><style>body{font:16px system-ui;background:#f4f6fa;color:#172337}main{max-width:1000px;margin:auto;padding:24px}section{background:white;padding:16px;border:1px solid #dae1e9;border-radius:8px;margin:16px 0}a{color:#195c9c}</style><main><nav><a href="/lab/platform-command-report">Command center</a> · <a href="/lab/platform-actions-report">Action governance</a> · <a href="/lab/platform-remediation">JSON</a></nav><h1>Safe platform remediation</h1><p>{{.AsOf}}</p><p>{{.Limitation}}</p><section><h2>Read-only dry run</h2><p>{{.Plan.Policy}} · Eligible {{.Plan.Eligible}} · {{.Plan.Reason}}</p><p>Process restart attempts {{.Plan.Attempts}} / 3</p><p>Execution is an explicit authenticated API request, not a dashboard side effect.</p></section><section><h2>Retained authorization and verification audit</h2><p>Evicted {{.Ledger.Evicted}}</p>{{range .Ledger.Records}}<p>#{{.ID}} · {{.Status}} · Authorized {{.AuthorizedAt}}{{if .VerifiedAt}} · Verified at {{.VerifiedAt}}{{end}}</p>{{else}}<p>No retained recovery authorizations.</p>{{end}}</section></main></html>`))
+var recoveryTemplate=template.Must(template.New("worker-recovery").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Safe platform remediation</title><style>body{font:16px system-ui;background:#f4f6fa;color:#172337}main{max-width:1000px;margin:auto;padding:24px}section{background:white;padding:16px;border:1px solid #dae1e9;border-radius:8px;margin:16px 0}a{color:#195c9c}</style><main><nav><a href="/lab/platform-command-report">Command center</a> · <a href="/lab/platform-actions-report">Action governance</a> · <a href="/lab/platform-remediation">JSON</a></nav><h1>Safe platform remediation</h1><p>{{.AsOf}}</p><p>{{.Limitation}}</p><section><h2>Read-only dry run</h2><p>{{.Plan.Policy}} · Eligible {{.Plan.Eligible}} · {{.Plan.Reason}}</p><p>Process restart attempts {{.Plan.Attempts}} / 3</p><p>Execution is an explicit authenticated API request, not a dashboard side effect.</p></section><section><h2>Remediation safety circuit</h2><p>{{.Circuit.Status}} · Consecutive unsuccessful {{.Circuit.ConsecutiveUnsuccessful}} · Pending {{.Circuit.Pending}}</p><p>Retained worker progress {{.Circuit.Progress}} · Stopped again {{.Circuit.StoppedAgain}} · Verification timeout {{.Circuit.TimedOut}} · Process change unverified {{.Circuit.Unverified}}</p><p>{{.Circuit.Recommendation}}</p><p>Review count {{.Circuit.Review.Count}} · Reviewed through recovery #{{.Circuit.Review.ThroughSequence}} · {{.Circuit.Review.At}}</p></section><section><h2>Retained authorization and verification audit</h2><p>Evicted {{.Ledger.Evicted}}</p>{{range .Ledger.Records}}<p>#{{.ID}} · {{.Status}} · Authorized {{.AuthorizedAt}}{{if .VerifiedAt}} · Verified at {{.VerifiedAt}}{{end}}</p>{{else}}<p>No retained recovery authorizations.</p>{{end}}</section></main></html>`))
 func(a *app)workerRecoveryPage(w http.ResponseWriter,r *http.Request){if v,ok:=a.readWorkerRecovery(w,r);ok{w.Header().Set("Content-Type","text/html; charset=utf-8");_ = recoveryTemplate.Execute(w,v)}}
