@@ -353,6 +353,7 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	}
 	// Reject missing/null/duplicate top-level fields before typed decoding.
 	var fields []string
+	optional := map[string]bool{}
 	switch v.(type) {
 	case *Enrollment:
 		fields = []string{"csr_pem", "proof"}
@@ -382,6 +383,7 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		fields = []string{"question", "device_id"}
 	case *selfhealth.PreventiveAction:
  fields=[]string{"expected_revision","action","assignee"}
+ optional["assignee"]=true
  case *WorkerRecoveryRequest:
  fields=[]string{"policy","expected_stop_token","confirm"}
  case *selfhealth.ProposalRequest:
@@ -423,12 +425,12 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		}
 		seen[name] = true
 	}
-	if len(seen) != len(fields) {
+	if len(seen) > len(fields) {
 		fail(w, 400, "required fields mismatch")
 		return false
 	}
 	for _, field := range fields {
-		if !seen[field] {
+		if !seen[field] && !optional[field] {
 			fail(w, 400, "required field missing")
 			return false
 		}
