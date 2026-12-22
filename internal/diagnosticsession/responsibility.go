@@ -90,7 +90,7 @@ func ClosureReady(s Session,e ClosureEvidence)bool{
  if s.Case==nil||len(s.Captures)==0{return false}
  c:=s.Case;latest:=s.Captures[len(s.Captures)-1];r:=ReviewResponsibility(s)
  if !r.OwnerAccepted||r.Unacknowledged!=0||latest.Status!="answered"||!latest.At.Equal(e.CaptureAt)||!latest.At.After(c.Link.LinkedAt)||e.RecoveredAt.IsZero()||e.RecoveredAt.Before(c.Link.IncidentOpenedAt)||!latest.At.After(e.RecoveredAt)||e.LastFinished.Before(e.RecoveredAt)||e.LastFinished.After(e.ReviewedAt)||e.ReviewedAt.Sub(e.LastFinished)>2*time.Minute||e.ReviewedAt.Before(latest.At)||e.ReviewedAt.Sub(latest.At)>2*time.Minute{return false}
- if c.Link.TaskID==0{if e.TaskRestoredAt!=nil{return false}}else if e.TaskRestoredAt==nil||e.TaskRestoredAt.Before(*c.Link.TaskOpenedAt)||!latest.At.After(*e.TaskRestoredAt)||e.LastFinished.Before(*e.TaskRestoredAt){return false}
+ if c.Link.TaskID==0{if e.TaskRestoredAt!=nil{return false}}else if e.TaskRestoredAt==nil||e.TaskRestoredAt.Before(*c.Link.TaskOpenedAt)||!latest.At.After(*e.TaskRestoredAt)||!e.LastFinished.After(*e.TaskRestoredAt){return false}
  if len(c.Assessments)==0||!c.Assessments[len(c.Assessments)-1].CaptureAt.Equal(latest.At)||c.Assessments[len(c.Assessments)-1].At.After(e.ReviewedAt){return false}
  return true
 }
