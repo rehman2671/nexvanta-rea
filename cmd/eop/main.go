@@ -35,6 +35,7 @@ import (
 	"eop.local/s1lab/internal/channelhealth"
 	"eop.local/s1lab/internal/backloghealth"
 	"eop.local/s1lab/internal/selfhealth"
+	"eop.local/s1lab/internal/diagnosticsession"
 )
 
 const addr = "127.0.0.1:8443"
@@ -126,6 +127,7 @@ type Device struct {
 	CapacityIncidentHistory []CapacityIncident   `json:"capacity_incident_history,omitempty"`
 }
 type State struct {
+	DiagnosticSessions diagnosticsession.Ledger `json:"diagnostic_sessions,omitempty"`
  WorkerRecovery WorkerRecoveryLedger `json:"worker_recovery,omitempty"`
  PlatformActions selfhealth.ActionLedger `json:"platform_actions,omitempty"`
  PlatformPreventive selfhealth.PreventiveLedger `json:"platform_preventive,omitempty"`
@@ -379,6 +381,10 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		fields = []string{"expected_revision", "source", "as_of", "advisories"}
 	case *AIPolicyRequest:
 		fields = []string{"expected_revision", "approve_minimized_sharing"}
+	case *DiagnosticSessionOpen:
+		fields = []string{"scope"}
+	case *diagnosticsession.Change:
+		fields = []string{"expected_revision", "action", "note"}
 	case *DiagnosticAssistantRequest:
 		fields = []string{"question", "device_id"}
 		case *WorkerRecoveryRequest:
@@ -722,6 +728,12 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/ai-gateway-status", a.getAIGatewayStatus)
 	m.HandleFunc("POST /lab/diagnostic-assistant", a.askDiagnosticAssistant)
 	m.HandleFunc("GET /lab/diagnostic-assistant", a.diagnosticAssistantPage)
+	m.HandleFunc("GET /lab/diagnostic-sessions", a.getDiagnosticSessions)
+	m.HandleFunc("POST /lab/diagnostic-sessions", a.openDiagnosticSession)
+	m.HandleFunc("GET /lab/diagnostic-sessions/{id}", a.getDiagnosticSession)
+	m.HandleFunc("POST /lab/diagnostic-sessions/{id}/transition", a.changeDiagnosticSession)
+	m.HandleFunc("GET /lab/diagnostic-sessions-report", a.diagnosticSessionsPage)
+	m.HandleFunc("GET /lab/diagnostic-session-report/{id}", a.diagnosticSessionPage)
 	m.HandleFunc("GET /lab/endpoint-knowledge/{id}", a.getEndpointKnowledge)
 	m.HandleFunc("GET /lab/endpoint-knowledge-report/{id}", a.endpointKnowledgePage)
 	m.HandleFunc("GET /lab/hardware-sla", a.getHardwareSLA)
