@@ -30,6 +30,7 @@ type WorkerRecoveryLedger struct{
  Evicted uint64 `json:"evicted"`
  Records []WorkerRecoveryRecord `json:"records,omitempty"`
  Review RecoveryReview `json:"review,omitempty"`
+ CircuitOpenedBy uint64 `json:"circuit_opened_by,omitempty"`
 }
 type workerRecoveryRuntime struct{
  ctx context.Context
@@ -66,6 +67,20 @@ func validRecoveryLedger(l WorkerRecoveryLedger,now time.Time)bool{
    if r.Status=="verification_timed_out"&&r.VerifiedAt.Before(r.AuthorizedAt.Add(recoveryVerificationDeadline)){return false}
   default:return false
   }
+ }
+ if l.CircuitOpenedBy!=0 {
+  if l.CircuitOpenedBy<=l.Review.ThroughSequence||l.CircuitOpenedBy>l.Sequence{return false}
+  found:=false
+  for _,r:=range l.Records {
+   if r.ID==l.CircuitOpenedBy {
+    found=true
+    switch r.Status {
+    case "worker_stopped_again","verification_timed_out","execution_unverified_after_process_change":
+    default:return false
+    }
+   }
+  }
+  if !found&&l.CircuitOpenedBy>l.Evicted{return false}
  }
  return validRecoveryReview(l,now)
 }
@@ -149,6 +164,13 @@ func scanWorkerRecovery(s *store)error{
   case row.Completed>=r.BaselineCompleted&&row.Completed-r.BaselineCompleted>=2&&row.GoodStreak>=2&&row.LastFinished!=nil&&row.LastFinished.After(r.AuthorizedAt)&&row.Status=="observed":status="worker_progress_observed"
   }
   if status!=""{stamp:=now;r.Status=status;r.VerifiedAt=&stamp;l.Records[i]=r;changed=true}
+ }
+ if l.CircuitOpenedBy==0 {
+  circuit:=buildRecoveryCircuit(l,now)
+  if circuit.Status=="open"&&circuit.OpenedBy!=0 {
+   l.CircuitOpenedBy=circuit.OpenedBy
+   changed=true
+  }
  }
  if !changed{return nil}
  next:=clone(s.s);next.WorkerRecovery=l;return s.saveRaw(next)
