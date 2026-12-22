@@ -1,0 +1,38 @@
+package main
+
+import (
+ "html/template"
+ "net/http"
+ "time"
+
+ "eop.local/s1lab/internal/diagnosticsession"
+)
+const caseQueueLimitation="Rule-based review priority from the linked incident rule, not current severity or root-cause probability. Deadlines start at case linking; P1 1/2/4 hours, P2 4/8/24 hours, P3 8/24/48 hours for ownership/latest answered capture/latest capture assessment respectively. New evidence may reopen a requirement; deadlines never reset. Current outstanding requirements, not historical SLA attainment. Owner is an administrator-entered label, not verified identity or authorization. Escalation is a recorded review marker, not notification delivery. Closing a case leaves the linked incident and maintenance untouched."
+type CaseQueueReport struct {
+ AsOf time.Time `json:"as_of"`
+ Rows []diagnosticsession.CaseReview `json:"rows"`
+ Evicted uint64 `json:"evicted_sessions"`
+ Limitation string `json:"limitation"`
+}
+func(a *app)changeCaseOperations(w http.ResponseWriter,r *http.Request){
+ if !a.actionAdmin(w,r){return}
+ id,ok:=sessionID(r);if !ok{fail(w,400,"invalid session id");return}
+ var in diagnosticsession.CaseOperation;if !decode(w,r,&in){return}
+ a.s.mu.Lock();defer a.s.mu.Unlock()
+ next,v,err:=diagnosticsession.ApplyCaseOperation(a.s.s.DiagnosticSessions,id,in,time.Now().UTC())
+ if err!=nil{fail(w,409,"case operation rejected");return}
+ state:=clone(a.s.s);state.DiagnosticSessions=next
+ if err=a.s.saveRaw(state);err!=nil{fail(w,503,"case persistence unavailable");return}
+ jsonOut(w,200,v)
+}
+func(a *app)readCaseQueue(w http.ResponseWriter,r *http.Request)(CaseQueueReport,bool){
+ if !a.admin(w,r){return CaseQueueReport{},false}
+ a.s.mu.Lock();defer a.s.mu.Unlock()
+ now:=time.Now().UTC();l:=a.s.s.DiagnosticSessions
+ rows,ok:=diagnosticsession.CaseQueue(l,now)
+ if !ok{fail(w,503,"invalid case ledger");return CaseQueueReport{},false}
+ return CaseQueueReport{now,rows,l.Evicted,caseQueueLimitation},true
+}
+func(a *app)getCaseQueue(w http.ResponseWriter,r *http.Request){if v,ok:=a.readCaseQueue(w,r);ok{jsonOut(w,200,v)}}
+var caseQueueTemplate=template.Must(template.New("case-queue").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Case investigation queue</title><style>body{font:16px system-ui;background:#f4f6fa;color:#172337}main{max-width:1100px;margin:auto;padding:24px}section{background:white;padding:16px;border:1px solid #dae1e9;margin:16px 0;overflow:auto}td,th{padding:.6rem;text-align:left;border-bottom:1px solid #ddd;vertical-align:top}table{border-collapse:collapse;width:100%}a{color:#195c9c}</style><main><nav><a href="/lab/platform-command-report">Command center</a> · <a href="/lab/diagnostic-sessions-report">Sessions</a> · <a href="/lab/diagnostic-case-queue">JSON</a></nav><h1>Investigation review queue</h1><p>{{.AsOf}} · Evicted sessions {{.Evicted}}</p><p>{{.Limitation}}</p><section><table><tr><th>Case / incident</th><th>Priority / owner</th><th>Current requirements</th><th>Next review</th></tr>{{range .Rows}}<tr><td><a href="/lab/diagnostic-dossier-report/{{.ID}}">Case #{{.ID}}</a> rev {{.Revision}}<p>Incident #{{.IncidentID}} · {{.Component}}</p></td><td>P{{.Priority}} · {{if .Owner}}{{.Owner}}{{else}}Unassigned{{end}}<p>Overdue {{.Overdue}}</p></td><td>{{range .Requirements}}<p>{{.Kind}} · {{.Status}}<br>Due {{.DueAt}}{{if .EscalatedAt}}<br>Escalation recorded {{.EscalatedAt}}{{end}}</p>{{end}}</td><td>{{.NextCheck}}</td></tr>{{else}}<tr><td colspan="4">No retained active linked cases. This does not establish absence of incidents.</td></tr>{{end}}</table></section></main></html>`))
+func(a *app)caseQueuePage(w http.ResponseWriter,r *http.Request){if v,ok:=a.readCaseQueue(w,r);ok{w.Header().Set("Content-Type","text/html; charset=utf-8");_ = caseQueueTemplate.Execute(w,v)}}

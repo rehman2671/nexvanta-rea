@@ -28,6 +28,8 @@ type Assessment struct {
 type Case struct {
  Link CaseLink `json:"link"`
  Assessments []Assessment `json:"assessments"`
+ Owners []CaseOwner `json:"ownership,omitempty"`
+ Escalations []CaseEscalation `json:"escalations,omitempty"`
 }
 type AssessmentRequest struct {
  ExpectedRevision uint64 `json:"expected_revision"`
@@ -45,7 +47,7 @@ func validClassification(v string)bool{return v=="unknown"||v=="suspected_depend
 func validCase(s Session)bool{
  if s.Case==nil{return true}
  c:=s.Case
- if !validCaseLink(c.Link,s)||len(c.Assessments)>MaxAssessments{return false}
+ if !validCaseLink(c.Link,s)||len(c.Assessments)>MaxAssessments||!validOperations(s){return false}
  last:=c.Link.LinkedAt
  for _,a:=range c.Assessments{
   if !a.At.After(last)||a.At.After(s.UpdatedAt)||a.CaptureAt.Before(c.Link.LinkedAt)||a.CaptureAt.After(a.At)||!validClassification(a.Classification)||!validText(a.Rationale,MaxNoteBytes){return false}
