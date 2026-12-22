@@ -73,7 +73,7 @@ func (r *Registry) reportLocked(now time.Time)Report{
  out:=Report{AsOf:now.UTC(),Rows:[]Row{},Limitation:"Process-local observations reset on restart. Idle work is not receiver availability. Rejected ingestion requests are not internal failures. No independent liveness probe or persistence integrity guarantee."}
  for c,v:=range r.records{
   row:=Row{Component:names[c],Status:"not_observed",LastOutcome:v.outcome,LastStarted:stamp(v.lastStart),LastFinished:stamp(v.lastFinish),Active:v.active,Completed:v.completed,Failures:v.failures,FailureStreak:v.failureStreak,BlockedStreak:v.blockedStreak,GoodStreak:v.goodStreak,Blocked:v.blocked,Rejected:v.rejected,LastDurationMS:v.lastMS,MaxDurationMS:v.maxMS}
-  baseline:=v.lastFinish;if baseline.IsZero(){baseline=v.expectedAt}
+  baseline:=v.lastFinish;if baseline.IsZero()||v.expectedAt.After(baseline){baseline=v.expectedAt}
   switch {
   case v.stopped:row.Status="stopped"
   case c>=int(Notification)&&!v.expected:row.Status="not_configured"
@@ -87,4 +87,14 @@ func (r *Registry) reportLocked(now time.Time)Report{
   out.Rows=append(out.Rows,row)
  }
  return out
+}
+
+// ResumeNotification is reserved for the supervised, fully exited worker.
+// Preserve historical counters, but require new successful completions.
+func(r *Registry) ResumeNotification(now time.Time)bool{
+ r.mu.Lock();defer r.mu.Unlock()
+ v:=&r.records[Notification]
+ if now.IsZero()||!v.expected||!v.stopped||v.active!=0||now.Before(v.lastFinish){return false}
+ v.stopped=false;v.expectedAt=now;v.goodStreak=0
+ return true
 }

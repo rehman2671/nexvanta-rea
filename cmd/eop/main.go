@@ -126,6 +126,8 @@ type Device struct {
 	CapacityIncidentHistory []CapacityIncident   `json:"capacity_incident_history,omitempty"`
 }
 type State struct {
+ WorkerRecovery WorkerRecoveryLedger `json:"worker_recovery,omitempty"`
+ PlatformActions selfhealth.ActionLedger `json:"platform_actions,omitempty"`
  PlatformPreventive selfhealth.PreventiveLedger `json:"platform_preventive,omitempty"`
  PlatformIncidents selfhealth.Ledger `json:"platform_incidents,omitempty"`
 	DeliveryArchive deliveryaudit.Archive `json:"delivery_archive"`
@@ -150,6 +152,7 @@ type State struct {
 	Notifications []Notification    `json:"notifications,omitempty"`
 }
 type store struct {
+ recovery workerRecoveryRuntime
 	health selfhealth.Registry
  healthEpoch string
  incidentScanAt time.Time
@@ -378,7 +381,13 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		fields = []string{"expected_revision", "approve_minimized_sharing"}
 	case *DiagnosticAssistantRequest:
 		fields = []string{"question", "device_id"}
-	case *NotificationRedriveRequest:
+		case *WorkerRecoveryRequest:
+		fields = []string{"policy", "expected_stop_token", "confirm"}
+	case *selfhealth.ProposalRequest:
+		fields = []string{"task_id", "task_revision", "action"}
+	case *selfhealth.ProposalTransition:
+		fields = []string{"expected_revision", "action"}
+ case *NotificationRedriveRequest:
 		fields = []string{"expected_revision","reason"}
 	case *MaintenanceRequest:
 		fields = []string{"expected_revision", "action", "assignee", "disposition"}
@@ -662,6 +671,13 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/notification-backlog", a.getBacklog)
 	m.HandleFunc("GET /lab/platform-health", a.getPlatformHealth)
  m.HandleFunc("GET /lab/platform-command",a.getPlatformCommand)
+ m.HandleFunc("GET /lab/platform-actions",a.getPlatformActions)
+ m.HandleFunc("GET /lab/platform-remediation",a.getWorkerRecovery)
+ m.HandleFunc("GET /lab/platform-remediation-report",a.workerRecoveryPage)
+ m.HandleFunc("POST /lab/platform-remediation",a.executeWorkerRecovery)
+ m.HandleFunc("GET /lab/platform-actions-report",a.platformActionsPage)
+ m.HandleFunc("POST /lab/platform-actions",a.proposePlatformAction)
+ m.HandleFunc("POST /lab/platform-actions/{id}/transition",a.advancePlatformAction)
  m.HandleFunc("GET /lab/platform-command-report",a.platformCommandPage)
  m.HandleFunc("GET /lab/platform-risk",a.getPlatformRisk)
  m.HandleFunc("GET /lab/platform-preventive",a.getPlatformPreventive)
@@ -894,8 +910,7 @@ func main() {
 		a.s.health.Expect(selfhealth.Backlog,time.Now())
 		go runBacklogWorker(ctx, a.s)
  go runPlatformIncidentWorker(ctx,a.s)
-			a.s.health.Expect(selfhealth.Notification,time.Now())
-			go runObservedNotificationWorker(ctx,a.s,c,args[2])
+			configureNotificationRecovery(ctx,a.s,c,args[2])
 			log.Print("Loopback-only lab with notification worker: ", origin)
 			must(s.ServeTLS(listener, "", ""))
 			return
