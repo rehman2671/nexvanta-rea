@@ -43,6 +43,7 @@ type Session struct {
  Captures []Capture `json:"captures"`
  CaptureEvicted uint64 `json:"capture_evicted"`
  Notes []Note `json:"notes"`
+ Case *Case `json:"case,omitempty"`
 }
 type Ledger struct {
  Sequence uint64 `json:"sequence"`
@@ -95,6 +96,7 @@ func Validate(l Ledger,now time.Time)bool{
   if s.CaptureEvicted==0&&!s.Captures[0].At.Equal(s.CreatedAt){return false}
   last=time.Time{}
   for _,n:=range s.Notes{if !validText(n.Text,MaxNoteBytes)||n.At.Before(s.CreatedAt)||n.At.After(s.UpdatedAt)||(!last.IsZero()&&!n.At.After(last)){return false};last=n.At}
+  if !validCase(s){return false}
  }
  return true
 }
