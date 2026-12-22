@@ -16,7 +16,7 @@ type ObjectiveOpen struct {
 type ObjectiveFinish struct {
  ExpectedRevision uint64 `json:"expected_revision"`
 }
-const objectiveLimitation="One-hour minimum observation interval, explicit administrator start and finish. Requires retained reviewed case and maintenance baseline restoration, fresh incident scan, no newer component incident, fresh successful work at both samples, unchanged incident eviction counter, same process epoch and at least two additional good completions without a non-good completion. Both samples require current risk at or below the original maintenance baseline. Idle completions may count between samples; this is sampled improvement, not continuous availability or proof of permanent repair. Owner is a label, not verified identity. Retained capacity 24 with no automatic eviction. Unavailable final observations leave the objective open."
+const objectiveLimitation="One-hour minimum observation interval, explicit administrator start, automatic follow-up or administrator finish. Requires retained reviewed case and maintenance baseline restoration, fresh incident scan, no newer component incident, fresh successful work at both samples, unchanged incident eviction counter, same process epoch and at least two additional good completions without a non-good completion. Both samples require current risk at or below the original maintenance baseline. Idle completions may count between samples; this is sampled improvement, not continuous availability or proof of permanent repair. Owner is a label, not verified identity. Retained capacity 24; oldest terminal record may be evicted on admission, never an observing record. Automatic follow-up waits for valid source checks and fresh work, with interruption on process change, incident history eviction, newer incident, completion discontinuity or 24-hour timeout. Manual cancellation does not claim verification. Follow-up recurrence is retained context, not proof of failed repair."
 // Requires exact retained identities and source evidence, independently of
 // objective metadata. Any new component incident invalidates this old recovery.
 func objectiveSource(s State,id uint64,h selfhealth.Report,r selfhealth.RiskReport)(problemmanagement.Objective,bool){
@@ -80,13 +80,15 @@ func(a *app)finishProblemObjective(w http.ResponseWriter,r *http.Request){
   next,err:=problemmanagement.FinishObjective(l,id,in.ExpectedRevision,end,clear);if err!=nil{fail(w,409,"observation interval incomplete");return}
   state:=clone(a.s.s);state.ProblemObjectives=next
   if err=a.s.saveRaw(state);err!=nil{fail(w,503,"objective persistence unavailable");return}
-  jsonOut(w,200,next.Records[id-1]);return
+  for _,record:=range next.Records{if record.ID==id{jsonOut(w,200,record);return}}
  }}
  fail(w,404,"objective not found")
 }
 type ObjectiveReport struct {
  AsOf time.Time `json:"as_of"`
  Ledger problemmanagement.Objectives `json:"ledger"`
+ Followups []problemmanagement.Followup `json:"followups"`
+ ScanStatus string `json:"scan_status"`
  Limitation string `json:"limitation"`
 }
 func(a *app)readObjectives(w http.ResponseWriter,r *http.Request)(ObjectiveReport,bool){
@@ -94,8 +96,8 @@ func(a *app)readObjectives(w http.ResponseWriter,r *http.Request)(ObjectiveRepor
  a.s.mu.Lock();defer a.s.mu.Unlock()
  now:=time.Now().UTC();l:=a.s.s.ProblemObjectives
  if !problemmanagement.ValidateObjectives(l,now){fail(w,503,"invalid objective ledger");return ObjectiveReport{},false}
- return ObjectiveReport{now,l,objectiveLimitation},true
+ return ObjectiveReport{now,l,problemmanagement.Followups(l,objectiveIncidents(a.s.s),selfhealth.ValidateIncidentLedger(a.s.s.PlatformIncidents,now)==nil,a.s.s.PlatformIncidents.Evicted,now),platformScanState(a.s.objectiveScanStatus,a.s.objectiveScanAt,now),objectiveLimitation},true
 }
 func(a *app)getObjectives(w http.ResponseWriter,r *http.Request){if v,ok:=a.readObjectives(w,r);ok{jsonOut(w,200,v)}}
-var objectivesTemplate=template.Must(template.New("objectives").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Corrective observation objectives</title><style>body{font:16px system-ui;color:#172337;background:#f4f6fa}main{max-width:1100px;margin:auto;padding:24px}section{background:white;border:1px solid #dae1e9;padding:16px;margin:16px 0}a{color:#195c9c}</style><main><nav><a href="/lab/platform-problems-report">Problem management</a> · <a href="/lab/platform-objectives">JSON</a></nav><h1>Corrective observation objectives</h1><p>{{.AsOf}}</p><p>{{.Limitation}}</p>{{range .Ledger.Records}}<section><h2>Objective #{{.ID}} · {{.Component}} / {{.Rule}}</h2><p>{{.Status}} · revision {{.Revision}} · Owner {{.Owner}}</p><p><a href="/lab/diagnostic-dossier-report/{{.CaseID}}">Case #{{.CaseID}}</a> · incident #{{.IncidentID}} · task #{{.TaskID}} · restoration {{.TaskRestoredAt}}</p><p>Start {{.Start.At}} · completions {{.Start.Completed}} · good streak {{.Start.GoodStreak}}</p>{{with .End}}<p>End {{.At}} · completions {{.Completed}} · good streak {{.GoodStreak}}</p>{{end}}{{if .End}}<p>Finish-time linked source checks passed: {{.EndSourceClear}}</p>{{end}}</section>{{else}}<section>No retained objectives.</section>{{end}}</main></html>`))
+var objectivesTemplate=template.Must(template.New("objectives").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Corrective observation objectives</title><style>body{font:16px system-ui;color:#172337;background:#f4f6fa}main{max-width:1100px;margin:auto;padding:24px}section{background:white;border:1px solid #dae1e9;padding:16px;margin:16px 0}a{color:#195c9c}</style><main><nav><a href="/lab/platform-problems-report">Problem management</a> · <a href="/lab/platform-objectives">JSON</a></nav><h1>Corrective observation objectives</h1><p>{{.AsOf}} · scanner {{.ScanStatus}} · evicted objectives {{.Ledger.Evicted}}</p><p>{{.Limitation}}</p>{{range .Ledger.Records}}<section><h2>Objective #{{.ID}} · {{.Component}} / {{.Rule}}</h2><p>{{.Status}} · revision {{.Revision}} · Owner {{.Owner}}</p><p><a href="/lab/diagnostic-dossier-report/{{.CaseID}}">Case #{{.CaseID}}</a> · incident #{{.IncidentID}} · task #{{.TaskID}} · restoration {{.TaskRestoredAt}}</p><p>Start {{.Start.At}} · completions {{.Start.Completed}} · good streak {{.Start.GoodStreak}}</p>{{with .End}}<p>End {{.At}} · completions {{.Completed}} · good streak {{.GoodStreak}}</p>{{end}}{{if .End}}<p>Finish-time linked source checks passed: {{.EndSourceClear}}</p>{{end}}{{if .StoppedAt}}<p>Stopped {{.StoppedAt}} · {{.StopReason}}</p>{{end}}</section>{{else}}<section>No retained objectives.</section>{{end}}<section><h2>Post-verification incident review</h2>{{range .Followups}}<p>Objective #{{.ObjectiveID}} · {{.Status}}{{if .IncidentID}} · incident #{{.IncidentID}} detected {{.DetectedAt}}{{end}}</p>{{else}}<p>No retained sampled improvement to review.</p>{{end}}<p>Absence of a retained incident does not establish continuous health.</p></section></main></html>`))
 func(a *app)objectivesPage(w http.ResponseWriter,r *http.Request){if v,ok:=a.readObjectives(w,r);ok{w.Header().Set("Content-Type","text/html; charset=utf-8");_ = objectivesTemplate.Execute(w,v)}}
