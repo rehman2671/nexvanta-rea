@@ -8,7 +8,7 @@ func TestBudgetPriorityAndCancellation(t *testing.T){
  l,_,e=Finish(l,2,1,"cancel",nil,at.Add(time.Second));if e!=nil{t.Fatal(e)}
  if _,j,e=Claim(l,r.DeviceID,"system",at.Add(2*time.Second));e!=nil||j!=nil{t.Fatal("cancelled running claim bypass",j,e)}
  if b:=ReviewBudget(l,at.Add(2*time.Second));b.Reserved!=1||b.Available!=1{t.Fatal(b)}
- if _,j,e=ClaimAny(l,r.DeviceID,[]string{"system","system"},at);e==nil{t.Fatal("duplicate stream")}
+ if _,j,e=ClaimAny(l,r.DeviceID,[]string{"system","system"},at.Add(3*time.Second));e==nil{t.Fatal("duplicate stream")}
 }
 func TestFleetBudgetAndCooldown(t *testing.T){
  n:=time.Now().UTC();l:=Ledger{};var r Request;var e error
@@ -19,8 +19,11 @@ func TestFleetBudgetAndCooldown(t *testing.T){
  first:=l.Records[0];l,_,e=ReportDelivery(l,first.DeviceID,first.ID,at,"failed",nil,at.Add(time.Second));if e!=nil{t.Fatal(e)}
  another:=fixture();another.DeviceID=first.DeviceID;another.Hypothesis="coverage_gap";l,_,e=Open(l,another,at.Add(2*time.Second));if e!=nil{t.Fatal(e)}
  if _,j,e:=Claim(l,first.DeviceID,"system",at.Add(3*time.Second));e!=nil||j!=nil{t.Fatal("cooldown",j,e)}
- if _,j,e:=Claim(l,first.DeviceID,"system",at.Add(DeviceCooldown));e!=nil||j==nil{t.Fatal("cooldown not released",j,e)}
- if _,j,e:=Claim(l,r.DeviceID,"system",at.Add(3*time.Second));e!=nil||j==nil{t.Fatal("capacity not released",j,e)}
+ if l,j,e=Claim(l,r.DeviceID,"system",at.Add(3*time.Second));e!=nil||j==nil{t.Fatal("capacity not released",j,e)}
+ if _,j,e=Claim(l,first.DeviceID,"system",at.Add(DeviceCooldown));e!=nil||j!=nil{t.Fatal("fleet cap not enforced",j,e)}
+ second:=l.Records[1]
+ l,_,e=ReportDelivery(l,second.DeviceID,second.ID,at,"failed",nil,at.Add(DeviceCooldown+time.Second));if e!=nil{t.Fatal(e)}
+ if _,j,e=Claim(l,first.DeviceID,"system",at.Add(DeviceCooldown+2*time.Second));e!=nil||j==nil{t.Fatal("released capacity",j,e)}
 }
 func TestMailboxAndSchedule(t *testing.T){
  n:=time.Now().UTC();m:=Mailbox{};id:=fixture().DeviceID;j:=Job{1,id,"system",n,n.Add(time.Minute)}
