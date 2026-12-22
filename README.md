@@ -1,3 +1,9 @@
+# Current milestone — S8.4.5 peer issue correlation (candidate)
+
+S8.4.4 bb1f25876d3fb9cc1ab803420919bcca0499ed00 passed cumulative CI (Actions 47643921715); main fast-forwarded. Schema 19 adds bounded same-tenant/source peer issue aggregates with current report fencing and independent historical outcomes. No causal inference, verified fixes, external AI or deployment. See `docs/S8_4_5_PEER_CORRELATION.md`. Exact CI pending; production NO-GO remains.
+
+---
+
 # Current milestone — S8.4.4 historical incident knowledge (candidate)
 
 S8.4.3c a59389337f1b24716c2387cd9efc8ee851d22bcd passed cumulative CI (Actions 47642516138); main fast-forwarded. Schema 18 adds immutable first eligible post-action outcomes and tenant-scoped incident history. No verified fixes, peer correlation, production UI or deployment. See `docs/S8_4_4_INCIDENT_KNOWLEDGE.md`. Exact CI pending; production NO-GO remains.
