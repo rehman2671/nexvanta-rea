@@ -8,6 +8,7 @@ import (
  "eop.local/s1lab/internal/evidencerequest"
 )
 type AgentEvidencePoll struct{Stream string `json:"stream"`}
+type AgentEvidenceBatchPoll struct{Streams []string `json:"streams"`}
 type AgentEvidenceResult struct{
  ID uint64 `json:"id"`
  ClaimedAt time.Time `json:"claimed_at"`
@@ -46,27 +47,42 @@ func(a *app)reportAgentEvidence(w http.ResponseWriter,r *http.Request){
  state:=clone(a.s.s);state.EndpointEvidence=next;if err=a.s.saveRaw(state);err!=nil{fail(w,503,"result persistence unavailable");return}
  jsonOut(w,200,map[string]string{"status":"recorded"})
 }
-// Existing native monitor jobs own their stream. Polling changes neither
-// the collector allowlist nor the normal collection interval. A requested
-// and a scheduled collection due together are coalesced into one execution.
-func evidenceMonitorJob(cl *http.Client,id,stream string,interval time.Duration,collect func()error)monitorJob{
- var next time.Time
+// A consolidated poll accepts only explicitly ready allowlisted streams.
+func(a *app)pollAgentEvidenceBatch(w http.ResponseWriter,r *http.Request){
+ if r.TLS==nil||len(r.TLS.VerifiedChains)==0||len(r.TLS.PeerCertificates)==0{fail(w,401,"device certificate required");return}
+ var in AgentEvidenceBatchPoll;if !decode(w,r,&in){return}
+ a.s.mu.Lock();defer a.s.mu.Unlock()
+ now:=time.Now().UTC();d,ok:=a.evidenceAgentIdentity(w,r,now);if !ok{return}
+ l,job,err:=evidencerequest.ClaimAny(a.s.s.EndpointEvidence,d.ID,in.Streams,now)
+ if err!=nil{fail(w,409,"evidence poll rejected");return}
+ if job!=nil{state:=clone(a.s.s);state.EndpointEvidence=l;if err=a.s.saveRaw(state);err!=nil{fail(w,503,"claim persistence unavailable");return}}
+ jsonOut(w,200,AgentEvidenceOffer{Job:job})
+}
+func pollMonitorEvidence(cl *http.Client,id string,mailbox *evidencerequest.Mailbox)error{
+ ready:=mailbox.Ready(time.Now().UTC())
+ if len(ready)==0{return nil}
+ var offer AgentEvidenceOffer
+ if err:=post(cl,origin+"/lab/agent/evidence/poll-batch","",AgentEvidenceBatchPoll{Streams:ready},&offer,200);err!=nil{return err}
+ if offer.Job==nil{return nil}
+ for _,stream:=range ready{if stream==offer.Job.Stream&&mailbox.Offer(*offer.Job,id,time.Now().UTC()){return nil}}
+ return errors.New("invalid evidence offer")
+}
+// Each existing collector job owns one stream. Poll failures never reset
+// local scheduling. A requested refresh satisfies the regular interval.
+func evidenceMonitorJob(cl *http.Client,mailbox *evidencerequest.Mailbox,stream string,interval time.Duration,collect func()error)monitorJob{
+ var schedule evidencerequest.Schedule
  return monitorJob{stream,30*time.Second,func()error{
-  var offer AgentEvidenceOffer
-  pollErr:=post(cl,origin+"/lab/agent/evidence/poll","",AgentEvidencePoll{Stream:stream},&offer,200)
-  job:=offer.Job
-  if pollErr!=nil{job=nil}
-  if job!=nil&&!evidencerequest.ValidJob(*job,id,stream,time.Now().UTC()){pollErr=errors.New("invalid evidence offer");job=nil}
-  due:=next.IsZero()||!time.Now().UTC().Before(next)
-  if !due&&job==nil{return pollErr}
+  now:=time.Now().UTC()
+  job,run:=mailbox.Begin(stream,now,schedule.Due(now));if !run{return nil}
+  defer mailbox.Done(stream)
   err:=collect()
-  if err==nil&&due{next=time.Now().Add(interval)}
+  schedule.Finish(time.Now().UTC(),interval,err==nil)
   if job!=nil{
    outcome:="submitted";if err!=nil{outcome="failed"}
    var reply map[string]string
    resultErr:=post(cl,origin+"/lab/agent/evidence/result","",AgentEvidenceResult{job.ID,job.ClaimedAt,outcome},&reply,200)
-   if resultErr!=nil{return errors.Join(err,resultErr)}
+   return errors.Join(err,resultErr)
   }
-  return errors.Join(err,pollErr)
+  return err
  }}
 }

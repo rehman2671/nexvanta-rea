@@ -45,16 +45,7 @@ func validDelivery(r Request,now time.Time)bool{
 // One durable claim per request. A lost response does not authorize replay.
 // The administrator review revision and agent delivery state are independent.
 func Claim(l Ledger,device,stream string,now time.Time)(Ledger,*Job,error){
- if !Validate(l,now)||!validIdentity(device)||!Allowed("coverage_gap",stream){return l,nil,errors.New("invalid poll")}
- for _,r:=range l.Records{if r.DeviceID==device&&r.Stream==stream&&DispatchStatus(r,now)=="claimed_unreported"{return l,nil,nil}}
- for i,r:=range l.Records{
-  if r.DeviceID!=device||r.Stream!=stream||DispatchStatus(r,now)!="available_for_poll"||!now.After(r.OpenedAt){continue}
-  r.Delivery=&Delivery{ClaimedAt:now}
-  next:=l;next.Records=append([]Request{},l.Records...);next.Records[i]=r
-  if !Validate(next,now){return l,nil,errors.New("invalid claim")}
-  return next,&Job{r.ID,device,stream,now,r.OpenedAt.Add(DispatchWindow)},nil
- }
- return l,nil,nil
+ return ClaimAny(l,device,[]string{stream},now)
 }
 func ReportDelivery(l Ledger,device string,id uint64,claim time.Time,outcome string,o *Observation,now time.Time)(Ledger,Request,error){
  bad:=func()(Ledger,Request,error){return l,Request{},errors.New("delivery report rejected")}

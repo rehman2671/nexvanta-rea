@@ -12,6 +12,8 @@ import (
 	"runtime"
 	"sync"
 	"time"
+
+	"eop.local/s1lab/internal/evidencerequest"
 )
 
 // Jobs are independently scheduled, with no overlap within a job.
@@ -106,16 +108,17 @@ func monitorAgent(dir string) error {
 		}
 		// Execution ID, not an authoritative OS boot identity.
 		h := Heartbeat{string(id), uuid(), version, []string{"heartbeat"}, 0, 0}
+		mailbox := &evidencerequest.Mailbox{}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer stop()
 		jobs := []monitorJob{
-			{"heartbeat", 30 * time.Second, func() error { var p Presence; return post(cl, origin+"/agent/v1/heartbeat", "", h, &p, 200) }},
-			evidenceMonitorJob(cl,string(id),"software",6*time.Hour,func()error{return submitSoftware(dir)}),
-			evidenceMonitorJob(cl,string(id),"drivers",6*time.Hour,func()error{return submitDrivers(dir)}),
-			evidenceMonitorJob(cl,string(id),"inventory",6*time.Hour,func()error{return submitInventory(dir)}),
-			evidenceMonitorJob(cl,string(id),"performance",60*time.Second,func()error{return submitPerformance(dir,"")}),
-			evidenceMonitorJob(cl,string(id),"system",5*time.Minute,func()error{return submitReliability(dir,"")}),
-			evidenceMonitorJob(cl,string(id),"application",5*time.Minute,func()error{return submitApplication(dir,"")}),
+			{"heartbeat", 30 * time.Second, func() error { var p Presence; if err:=post(cl, origin+"/agent/v1/heartbeat", "", h, &p, 200);err!=nil{return err};if err:=pollMonitorEvidence(cl,string(id),mailbox);err!=nil{log.Print("diagnostic poll failed")};return nil }},
+			evidenceMonitorJob(cl,mailbox,"software",6*time.Hour,func()error{return submitSoftware(dir)}),
+			evidenceMonitorJob(cl,mailbox,"drivers",6*time.Hour,func()error{return submitDrivers(dir)}),
+			evidenceMonitorJob(cl,mailbox,"inventory",6*time.Hour,func()error{return submitInventory(dir)}),
+			evidenceMonitorJob(cl,mailbox,"performance",60*time.Second,func()error{return submitPerformance(dir,"")}),
+			evidenceMonitorJob(cl,mailbox,"system",5*time.Minute,func()error{return submitReliability(dir,"")}),
+			evidenceMonitorJob(cl,mailbox,"application",5*time.Minute,func()error{return submitApplication(dir,"")}),
 		}
 		runMonitorJobs(ctx, jobs, 15*time.Second, 2*time.Minute, func(name string, ok bool) {
 			if ok {
