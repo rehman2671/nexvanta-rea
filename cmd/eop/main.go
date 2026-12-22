@@ -33,6 +33,7 @@ import (
 	"eop.local/s1lab/internal/telemetry"
 	"eop.local/s1lab/internal/deliveryaudit"
 	"eop.local/s1lab/internal/channelhealth"
+	"eop.local/s1lab/internal/backloghealth"
 )
 
 const addr = "127.0.0.1:8443"
@@ -127,6 +128,7 @@ type State struct {
 	DeliveryArchive deliveryaudit.Archive `json:"delivery_archive"`
 	DeliveryChannel channelhealth.State `json:"delivery_channel_health,omitempty"`
 	DeliveryChannelHistory channelhealth.History `json:"delivery_channel_history,omitempty"`
+	NotificationBacklog []backloghealth.Sample `json:"notification_backlog,omitempty"`
 	AIPolicy AIPolicy `json:"ai_policy"`
 	AIAudit []AIAuditRecord `json:"ai_audit,omitempty"`
 	SecurityIncidents []SecurityIncident `json:"security_incidents,omitempty"`
@@ -638,6 +640,8 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/delivery-archive-report", a.deliveryArchivePage)
 	m.HandleFunc("GET /lab/delivery-channel-health", a.getDeliveryChannelHealth)
 	m.HandleFunc("GET /lab/delivery-channel-history", a.getDeliveryChannelHistory)
+	m.HandleFunc("GET /lab/notification-backlog", a.getBacklog)
+	m.HandleFunc("GET /lab/notification-backlog-report", a.backlogPage)
 	m.HandleFunc("GET /lab/delivery-channel-health-report", a.deliveryChannelHealthPage)
 	m.HandleFunc("GET /lab/alert-center", a.getAlertCenter)
 	m.HandleFunc("GET /lab/alert-center-report", a.alertCenterPage)
@@ -854,6 +858,7 @@ func main() {
 			defer cancel()
 			go runSecuritySLAWorker(ctx, a.s)
 		go runHardwareSLAWorker(ctx, a.s)
+		go runBacklogWorker(ctx, a.s)
 			go func() {
 				for {
 					_, err := deliverOne(context.Background(), a.s, c, args[2], time.Now().UTC())
@@ -874,6 +879,7 @@ func main() {
 		defer cancel()
 		go runSecuritySLAWorker(ctx, a.s)
 		go runHardwareSLAWorker(ctx, a.s)
+		go runBacklogWorker(ctx, a.s)
 		log.Print("Loopback-only lab: ", origin)
 		must(s.ServeTLS(listener, "", ""))
 	case "enroll":
