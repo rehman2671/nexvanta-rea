@@ -42,7 +42,7 @@ type Report struct {
  Pages int `json:"pages"`
  Rows []Row `json:"rows"`
 }
-func domain(v string)bool{switch v{case "capacity","reliability","fleet","hardware","security","unknown":return true};return false}
+func domain(v string)bool{switch v{case "capacity","reliability","fleet","hardware","security","platform","unknown":return true};return false}
 func ValidFilter(f Filter)bool{return (f.Domain==""||domain(f.Domain))&&(f.Status==""||f.Status=="pending"||f.Status=="delivered"||f.Status=="failed")&&(f.Severity==""||f.Severity=="high"||f.Severity=="warning")&&f.Page>=1&&f.Page<=(Limit+PageSize-1)/PageSize}
 func rank(r Row)int{if r.Status=="failed"{return 0};if r.Status=="pending"&&r.Severity=="high"{return 1};if r.Status=="pending"{return 2};return 3}
 // Build is a read-only projection. Delivery order follows the retained outbox

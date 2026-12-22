@@ -9,6 +9,7 @@ import (
 const PreventiveLimit=12
 const PreventiveHistoryLimit=48
 const PreventiveDue=24*time.Hour
+const PreventiveAttemptLimit=3
 
 type PreventiveTask struct {
  ID uint64 `json:"id"`
@@ -23,6 +24,8 @@ type PreventiveTask struct {
  Assignee string `json:"assignee,omitempty"`
  ActionAt *time.Time `json:"action_at,omitempty"`
  ClosedAt *time.Time `json:"closed_at,omitempty"`
+ Attempts []PreventiveAttempt `json:"assessed_attempts,omitempty"`
+ EscalatedAt *time.Time `json:"escalation_queued_at,omitempty"`
 }
 type PreventiveLedger struct {
  Sequence uint64 `json:"sequence"`
@@ -42,9 +45,11 @@ func validPreventive(l PreventiveLedger,now time.Time)bool{
  for group,items:=range [][]PreventiveTask{l.Active,l.History}{for _,t:=range items{
   if t.ID==0||t.ID>l.Sequence||seen[t.ID]||!knownComponent(t.Component)||(t.Rule!="latency_growth"&&t.Rule!="failure_frequency_growth")||!validNumber(t.Baseline)||!validNumber(t.Recent)||t.Recent<=t.Baseline||t.OpenedAt.IsZero()||t.OpenedAt.After(now)||t.WindowEnd.IsZero()||t.WindowEnd.After(t.OpenedAt){return false}
   seen[t.ID]=true
+  if !validAttempts(t,now){return false}
+  if t.EscalatedAt!=nil&&(t.EscalatedAt.Before(t.OpenedAt.Add(PreventiveDue))||t.EscalatedAt.After(now)||(t.ClosedAt!=nil&&t.EscalatedAt.After(*t.ClosedAt))){return false}
   if t.Rule=="failure_frequency_growth"&&t.Recent>1{return false}
   if group==0{key:=t.Component+":"+t.Rule;if keys[key]||t.ClosedAt!=nil{return false};keys[key]=true}else if t.Stage!="closed"||t.ClosedAt==nil||t.ClosedAt.After(now){return false}
-  switch t.Stage{case "proposed":if t.Revision!=1||t.Assignee!=""||t.ActionAt!=nil{return false};case "assigned":if t.Revision!=2||!validAssignee(t.Assignee)||t.ActionAt!=nil{return false};case "awaiting_reassessment","closed":if !validAssignee(t.Assignee)||t.ActionAt==nil||t.ActionAt.Before(t.OpenedAt)||t.ActionAt.After(now){return false};if t.Stage=="closed"{if group!=1||t.Revision!=4||t.ClosedAt.Before(*t.ActionAt){return false}}else if t.Revision!=3{return false};default:return false}
+  switch t.Stage{case "proposed":if t.Revision!=1||t.Assignee!=""||t.ActionAt!=nil{return false};case "assigned":if t.Revision!=2||!validAssignee(t.Assignee)||t.ActionAt!=nil{return false};case "awaiting_reassessment","closed":if !validAssignee(t.Assignee)||t.ActionAt==nil||t.ActionAt.Before(t.OpenedAt)||t.ActionAt.After(now){return false};if t.Stage=="closed"{if group!=1||t.Revision!=closedRevision(t)||t.ClosedAt.Before(*t.ActionAt){return false}}else if t.Revision!=3+uint64(len(t.Attempts)){return false};default:return false}
  }}
  return true
 }
@@ -92,7 +97,10 @@ func ApplyPreventive(l PreventiveLedger,id uint64,in PreventiveAction,r RiskRepo
   switch in.Action{
   case "assign":if t.Stage!="proposed"||!validAssignee(in.Assignee){return l,errors.New("assignment rejected")};t.Assignee=in.Assignee;t.Stage="assigned"
   case "record_action":if t.Stage!="assigned"||in.Assignee!=""{return l,errors.New("action rejected")};t.ActionAt=&now;t.Stage="awaiting_reassessment"
-  case "close":if in.Assignee!=""||ReassessPreventive(t,r)!="observed_baseline_restored"{return l,errors.New("fresh baseline restoration not observed")};t.Stage="closed";t.ClosedAt=&now;t.Revision++;if len(next.History)==PreventiveHistoryLimit{if next.Evicted==^uint64(0){return l,errors.New("history counter exhausted")};next.History=next.History[1:];next.Evicted++};next.History=append(next.History,t);next.Active=append(next.Active[:i],next.Active[i+1:]...);return next,nil
+  case "retry_action":
+   if in.Assignee!=""||len(t.Attempts)>=PreventiveAttemptLimit-1||ReassessPreventive(t,r)!="risk_persists_or_elevated"{return l,errors.New("retry requires fresh persistent risk and available attempt capacity")}
+   t.Attempts=appendAttempt(t,r,"risk_persists_or_elevated");t.ActionAt=&now
+  case "close":if in.Assignee!=""||ReassessPreventive(t,r)!="observed_baseline_restored"{return l,errors.New("fresh baseline restoration not observed")};t.Attempts=appendAttempt(t,r,"observed_baseline_restored");t.Stage="closed";t.ClosedAt=&now;t.Revision++;if len(next.History)==PreventiveHistoryLimit{if next.Evicted==^uint64(0){return l,errors.New("history counter exhausted")};next.History=next.History[1:];next.Evicted++};next.History=append(next.History,t);next.Active=append(next.Active[:i],next.Active[i+1:]...);return next,nil
   default:return l,errors.New("unknown action")
   };t.Revision++;next.Active[i]=t;return next,nil
  };return l,errors.New("task not found")

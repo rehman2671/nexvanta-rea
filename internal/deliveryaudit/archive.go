@@ -34,7 +34,7 @@ type Archive struct{
  Records []Record `json:"records,omitempty"`
  Evicted uint64 `json:"evicted_records"`
 }
-func ValidDomain(s string)bool{switch s{case "capacity","reliability","fleet","hardware","security","unknown":return true};return false}
+func ValidDomain(s string)bool{switch s{case "capacity","reliability","fleet","hardware","security","platform","unknown":return true};return false}
 func boundedLabel(s string,n int)bool{
  if len(s)>n||!utf8.ValidString(s){return false}
  for _,r:=range s{if unicode.IsControl(r){return false}}
@@ -117,7 +117,7 @@ func BuildArchive(a Archive,live []Record,f ArchiveFilter,now time.Time)ArchiveR
  }
  for _,v:=range live{consume(v,false)}
  for _,v:=range a.Records{consume(v,true)}
- for _,d:=range []string{"capacity","reliability","fleet","hardware","security","unknown"}{if m,ok:=byDomain[d];ok{r.Domains=append(r.Domains,DomainMetrics{d,m})}}
+ for _,d:=range []string{"capacity","reliability","fleet","hardware","security","platform","unknown"}{if m,ok:=byDomain[d];ok{r.Domains=append(r.Domains,DomainMetrics{d,m})}}
  sort.Slice(rows,func(i,j int)bool{if !rows[i].CreatedAt.Equal(rows[j].CreatedAt){return rows[i].CreatedAt.After(rows[j].CreatedAt)};return rows[i].ID<rows[j].ID})
  r.Matched=len(rows);r.Pages=(r.Matched+ArchivePageSize-1)/ArchivePageSize
  start:=(f.Page-1)*ArchivePageSize

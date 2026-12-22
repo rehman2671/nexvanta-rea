@@ -18,6 +18,7 @@ const notificationLimit = 256
 const notificationAttempts = deliveryaudit.MaxAttempts
 
 type Notification struct {
+ PlatformPreventiveDueAt *time.Time `json:"platform_preventive_due_at,omitempty"`
 	DeliveryAudit deliveryaudit.Audit `json:"delivery_audit"`
 	HardwareSLADueAt *time.Time `json:"hardware_sla_due_at,omitempty"`
 	SecuritySLADueAt *time.Time `json:"security_sla_due_at,omitempty"`
@@ -128,7 +129,9 @@ func sendNotification(ctx context.Context, c *http.Client, target string, n Noti
 		Limitation     string    `json:"limitation"`
 	}{n.ID, n.IncidentID, n.DeviceID, n.Source, n.Kind, n.Severity, n.UsageBP, n.ForecastStatus, n.EvidenceAt, n.CreatedAt, "Lab capacity warning only; warning cleared does not verify a fix."}
 	var body any = payload
-	if n.Rule == securitySLARule {
+	if n.Rule == platformPreventiveRule {
+  body=map[string]any{"notification_id":n.ID,"incident_id":n.IncidentID,"scope":"platform_preventive","source":n.Source,"kind":n.Kind,"severity":n.Severity,"rule":n.Rule,"due_at":n.PlatformPreventiveDueAt,"created_at":n.CreatedAt,"limitation":"Historical preventive maintenance deadline breach. Review current task status; not proof of fault or repair."}
+ } else if n.Rule == securitySLARule {
 		body = map[string]any{"notification_id": n.ID, "incident_id": n.IncidentID, "scope": "security_sla", "source": n.Source, "kind": n.Kind, "severity": n.Severity, "rule": n.Rule, "cve_id": n.SecurityCVE, "due_at": n.SecuritySLADueAt, "created_at": n.CreatedAt, "limitation": "Historical workflow deadline breach, not a current vulnerability determination. Check current incident status."}
 	} else if n.Rule == securityIncidentRule {
 		body = map[string]any{"notification_id": n.ID, "incident_id": n.IncidentID, "scope": "security_review", "source": n.Source, "kind": n.Kind, "severity": n.Severity, "rule": n.Rule, "cve_id": n.SecurityCVE, "devices_with_potential_match": n.SecurityMatched, "evidence_at": n.EvidenceAt, "created_at": n.CreatedAt, "limitation": "Potential exact advisory match; vulnerability and exploitability not verified."}
