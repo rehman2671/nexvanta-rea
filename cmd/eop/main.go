@@ -353,6 +353,7 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	}
 	// Reject missing/null/duplicate top-level fields before typed decoding.
 	var fields []string
+	optional := map[string]bool{}
 	switch v.(type) {
 	case *Enrollment:
 		fields = []string{"csr_pem", "proof"}
@@ -380,16 +381,14 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		fields = []string{"expected_revision", "approve_minimized_sharing"}
 	case *DiagnosticAssistantRequest:
 		fields = []string{"question", "device_id"}
-	case *selfhealth.PreventiveAction:
- fields=[]string{"expected_revision","action","assignee"}
- case *RecoveryReviewRequest:
- fields=[]string{"expected_sequence","expected_review_count","reason","confirm"}
- case *WorkerRecoveryRequest:
- fields=[]string{"policy","expected_stop_token","confirm"}
- case *selfhealth.ProposalRequest:
- fields=[]string{"task_id","task_revision","action"}
- case *selfhealth.ProposalTransition:
- fields=[]string{"expected_revision","action"}
+		case *WorkerRecoveryRequest:
+		fields = []string{"policy", "expected_stop_token", "confirm"}
+	case *RecoveryReviewRequest:
+		fields = []string{"expected_sequence", "expected_review_count", "reason", "confirm"}
+	case *selfhealth.ProposalRequest:
+		fields = []string{"task_id", "task_revision", "action"}
+	case *selfhealth.ProposalTransition:
+		fields = []string{"expected_revision", "action"}
  case *NotificationRedriveRequest:
 		fields = []string{"expected_revision","reason"}
 	case *MaintenanceRequest:
@@ -398,6 +397,9 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		fields = []string{"expected_revision", "action", "assignee", "disposition"}
 	case *LifecycleRequest:
 		fields = []string{"expected_revision", "action", "note"}
+	case *selfhealth.PreventiveAction:
+		fields = []string{"expected_revision", "action", "assignee"}
+		optional["assignee"] = true
 	case *Heartbeat:
 		fields = []string{"device_id", "boot_id", "version", "capabilities", "policy_revision", "spool_depth"}
 	default:
@@ -425,12 +427,12 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		}
 		seen[name] = true
 	}
-	if len(seen) != len(fields) {
+	if len(seen) > len(fields) {
 		fail(w, 400, "required fields mismatch")
 		return false
 	}
 	for _, field := range fields {
-		if !seen[field] {
+		if !seen[field] && !optional[field] {
 			fail(w, 400, "required field missing")
 			return false
 		}
@@ -675,7 +677,7 @@ func (a *app) routes() http.Handler {
  m.HandleFunc("GET /lab/platform-remediation",a.getWorkerRecovery)
  m.HandleFunc("GET /lab/platform-remediation-report",a.workerRecoveryPage)
  m.HandleFunc("POST /lab/platform-remediation",a.executeWorkerRecovery)
- m.HandleFunc("POST /lab/platform-remediation/review",a.reviewWorkerRecovery)
+	m.HandleFunc("POST /lab/platform-remediation/review",a.reviewWorkerRecovery)
  m.HandleFunc("GET /lab/platform-actions-report",a.platformActionsPage)
  m.HandleFunc("POST /lab/platform-actions",a.proposePlatformAction)
  m.HandleFunc("POST /lab/platform-actions/{id}/transition",a.advancePlatformAction)
