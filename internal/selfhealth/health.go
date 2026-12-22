@@ -32,12 +32,13 @@ type record struct {
  failureStreak, blockedStreak, goodStreak uint64
  outcome Outcome
  lastMS, maxMS int64
+ risk riskSeries
 }
 type Registry struct { mu sync.Mutex; records [componentCount]record }
 func inc(v *uint64){if *v!=^uint64(0){*v++}}
 func (r *Registry) Expect(c Component,now time.Time){if c<Notification||c>=componentCount{return};r.mu.Lock();defer r.mu.Unlock();v:=&r.records[c];if !v.expected{v.expected=true;v.expectedAt=now}}
 func (r *Registry) Begin(c Component,now time.Time){if c<0||c>=componentCount{return};r.mu.Lock();defer r.mu.Unlock();v:=&r.records[c];inc(&v.active);v.lastStart=now}
-func (r *Registry) Finish(c Component,outcome Outcome,start,now time.Time){if c<0||c>=componentCount{return};r.mu.Lock();defer r.mu.Unlock();v:=&r.records[c];if v.active==0{return};v.active--;inc(&v.completed);switch outcome{case Failed:inc(&v.failures);case Blocked:inc(&v.blocked);case Rejected:inc(&v.rejected)};switch outcome{case Failed:inc(&v.failureStreak);v.blockedStreak=0;v.goodStreak=0;case Blocked:inc(&v.blockedStreak);v.failureStreak=0;v.goodStreak=0;case OK,Idle:inc(&v.goodStreak);v.failureStreak=0;v.blockedStreak=0;default:v.failureStreak=0;v.blockedStreak=0;v.goodStreak=0};v.lastFinish=now;v.outcome=outcome;v.lastMS=now.Sub(start).Milliseconds();if v.lastMS<0{v.lastMS=0};if v.lastMS>v.maxMS{v.maxMS=v.lastMS}}
+func (r *Registry) Finish(c Component,outcome Outcome,start,now time.Time){if c<0||c>=componentCount{return};r.mu.Lock();defer r.mu.Unlock();v:=&r.records[c];if v.active==0{return};v.active--;v.risk.observe(outcome,start,now);inc(&v.completed);switch outcome{case Failed:inc(&v.failures);case Blocked:inc(&v.blocked);case Rejected:inc(&v.rejected)};switch outcome{case Failed:inc(&v.failureStreak);v.blockedStreak=0;v.goodStreak=0;case Blocked:inc(&v.blockedStreak);v.failureStreak=0;v.goodStreak=0;case OK,Idle:inc(&v.goodStreak);v.failureStreak=0;v.blockedStreak=0;default:v.failureStreak=0;v.blockedStreak=0;v.goodStreak=0};v.lastFinish=now;v.outcome=outcome;v.lastMS=now.Sub(start).Milliseconds();if v.lastMS<0{v.lastMS=0};if v.lastMS>v.maxMS{v.maxMS=v.lastMS}}
 func (r *Registry) Stop(c Component){if c<Notification||c>=componentCount{return};r.mu.Lock();defer r.mu.Unlock();r.records[c].stopped=true}
 type Row struct {
  Component string `json:"component"`
