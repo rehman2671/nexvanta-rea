@@ -385,6 +385,8 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		fields = []string{"expected_revision", "action", "assignee", "disposition"}
 	case *LifecycleRequest:
 		fields = []string{"expected_revision", "action", "note"}
+	case *selfhealth.PreventiveAction:
+		fields = []string{"expected_revision", "action"}
 	case *Heartbeat:
 		fields = []string{"device_id", "boot_id", "version", "capabilities", "policy_revision", "spool_depth"}
 	default:
