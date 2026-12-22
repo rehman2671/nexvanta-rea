@@ -647,6 +647,8 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/diagnostic-assistant", a.diagnosticAssistantPage)
 	m.HandleFunc("GET /lab/endpoint-knowledge/{id}", a.getEndpointKnowledge)
 	m.HandleFunc("GET /lab/endpoint-knowledge-report/{id}", a.endpointKnowledgePage)
+	m.HandleFunc("GET /lab/hardware-sla", a.getHardwareSLA)
+	m.HandleFunc("GET /lab/hardware-sla-report", a.hardwareSLAPage)
 	m.HandleFunc("GET /lab/maintenance-tasks", a.getMaintenance)
 	m.HandleFunc("GET /lab/maintenance-tasks/{id}", a.getMaintenance)
 	m.HandleFunc("GET /lab/maintenance-report", a.maintenancePage)
@@ -835,6 +837,7 @@ func main() {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			go runSecuritySLAWorker(ctx, a.s)
+		go runHardwareSLAWorker(ctx, a.s)
 			go func() {
 				for {
 					_, err := deliverOne(context.Background(), a.s, c, args[2], time.Now().UTC())
@@ -854,6 +857,7 @@ func main() {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go runSecuritySLAWorker(ctx, a.s)
+		go runHardwareSLAWorker(ctx, a.s)
 		log.Print("Loopback-only lab: ", origin)
 		must(s.ServeTLS(listener, "", ""))
 	case "enroll":
