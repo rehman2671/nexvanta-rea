@@ -76,3 +76,25 @@ func TestRecoveryReviewCannotClearPending(t *testing.T){
  if c:=buildRecoveryCircuit(l,now);c.Status!="open"||c.Pending!=1{t.Fatal(c)}
  if _,ok:=reviewRecoveryCircuit(l,RecoveryReviewRequest{3,0,"operator_review_completed",true},now);ok{t.Fatal("pending verification bypassed")}
 }
+
+func TestRecoveryCircuitLatchPersistsAcrossEviction(t *testing.T) {
+ now:=time.Now().UTC()
+ s:=stoppedRecoveryFixture(t)
+ s.s.WorkerRecovery=WorkerRecoveryLedger{Sequence:2,Records:[]WorkerRecoveryRecord{
+  recoveryOutcome(1,"worker_stopped_again",now.Add(-3*time.Minute)),
+  recoveryOutcome(2,"verification_timed_out",now.Add(-2*time.Minute)),
+ }}
+ if err:=scanWorkerRecovery(s);err!=nil{t.Fatal(err)}
+ restored,err:=loadStore(s.dir);if err!=nil{t.Fatal(err)}
+ if restored.s.WorkerRecovery.CircuitOpenedBy!=2{t.Fatal(restored.s.WorkerRecovery)}
+ records:=make([]WorkerRecoveryRecord,workerRecoveryLimit)
+ for i:=range records{
+  at:=now.Add(-40*time.Minute).Add(time.Duration(i)*time.Minute)
+  records[i]=recoveryOutcome(uint64(i+3),"worker_progress_observed",at)
+ }
+ evicted:=WorkerRecoveryLedger{Sequence:34,Evicted:2,CircuitOpenedBy:2,Records:records}
+ circuit:=buildRecoveryCircuit(evicted,now)
+ if circuit.Status!="open"||circuit.OpenedBy!=2||circuit.ConsecutiveUnsuccessful<recoveryFailureThreshold{t.Fatal(circuit)}
+ reviewed,ok:=reviewRecoveryCircuit(evicted,RecoveryReviewRequest{34,0,"operator_review_completed",true},now)
+ if !ok||reviewed.CircuitOpenedBy!=0||buildRecoveryCircuit(reviewed,now).Status!="closed"{t.Fatal(reviewed,ok)}
+}
