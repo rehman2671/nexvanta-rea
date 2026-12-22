@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"eop.local/s1lab/internal/deliveryaudit"
+	"eop.local/s1lab/internal/channelhealth"
 	"encoding/json"
 	"errors"
 	"net"
@@ -108,6 +109,7 @@ func notificationClient(raw string) (*http.Client, error) {
 type notificationResult struct {
 	accepted, retry bool
 	label           string
+	channelOutcome  channelhealth.Outcome
 }
 
 func sendNotification(ctx context.Context, c *http.Client, target string, n Notification) notificationResult {
@@ -141,22 +143,28 @@ func sendNotification(ctx context.Context, c *http.Client, target string, n Noti
 	}
 	b, e := json.Marshal(body)
 	if e != nil {
-		return notificationResult{label: "encode_error"}
+		return notificationResult{label: "encode_error", channelOutcome: channelhealth.NotSent}
 	}
 	req, e := http.NewRequestWithContext(ctx, "POST", target, bytes.NewReader(b))
 	if e != nil {
-		return notificationResult{label: "request_error"}
+		return notificationResult{label: "request_error", channelOutcome: channelhealth.NotSent}
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Idempotency-Key", n.ID)
 	resp, e := c.Do(req)
 	if e != nil {
-		return notificationResult{retry: true, label: "transport_error"}
+		return notificationResult{retry: true, label: "transport_error", channelOutcome: channelhealth.Unavailable}
 	}
 	resp.Body.Close()
 	code := resp.StatusCode
 	label := "http_" + strconv.Itoa(code)
-	return notificationResult{accepted: code >= 200 && code < 300, retry: code == 408 || code == 429 || code >= 500, label: label}
+	outcome := channelhealth.Rejected
+	if code >= 200 && code < 300 {
+		outcome = channelhealth.Accepted
+	} else if code == 408 || code == 429 || code >= 500 {
+		outcome = channelhealth.Unavailable
+	}
+	return notificationResult{accepted: outcome == channelhealth.Accepted, retry: code == 408 || code == 429 || code >= 500, label: label, channelOutcome: outcome}
 }
 
 // One worker per serving process; server directory must have one writer.
@@ -178,22 +186,66 @@ func deliverOne(ctx context.Context, s *store, c *http.Client, target string, no
 				}
 			}
 			if !blocked {
-				if !deliveryaudit.CanAttempt(n.DeliveryAudit,n.Attempts,now) {s.mu.Unlock();return false,errors.New("invalid delivery audit; worker stopped")}
+				if !deliveryaudit.CanAttempt(n.DeliveryAudit, n.Attempts, now) {
+					s.mu.Unlock()
+					return false, errors.New("invalid delivery audit; worker stopped")
+				}
 				v := n
 				selected = &v
 				break
 			}
 		}
 	}
-	s.mu.Unlock()
 	if selected == nil {
+		s.mu.Unlock()
 		return false, nil
 	}
+
+	// Persist a single channel-wide lease before network I/O. A second worker
+	// cannot dispatch while this lease is active; an expired lease is recoverable.
+	next := clone(s.s)
+	receiverKey := digest([]byte(target))
+	if next.DeliveryChannel.ReceiverKey != receiverKey && !next.DeliveryChannel.InFlightUntil.IsZero() && now.Before(next.DeliveryChannel.InFlightUntil) {
+		s.mu.Unlock()
+		return false, nil
+	}
+	boundChannel, err := channelhealth.Bind(next.DeliveryChannel, receiverKey)
+	if err != nil {
+		s.mu.Unlock()
+		return false, err
+	}
+	channel, attempt, allowed, err := channelhealth.Begin(boundChannel, selected.ID, now)
+	if err != nil {
+		s.mu.Unlock()
+		return false, err
+	}
+	if !allowed {
+		s.mu.Unlock()
+		return false, nil
+	}
+	next.DeliveryChannel = channel
+	next.DeliveryChannelHistory, err = channelhealth.BindHistory(next.DeliveryChannelHistory, receiverKey, now)
+	if err != nil { s.mu.Unlock(); return false, err }
+	if err = s.save(next); err != nil {
+		s.mu.Unlock()
+		return false, err
+	}
+	s.mu.Unlock()
+
 	result := sendNotification(ctx, c, target, *selected)
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	next := clone(s.s)
+	next = clone(s.s)
 	next.Notifications = append([]Notification(nil), s.s.Notifications...)
+	if next.DeliveryChannel.ReceiverKey != receiverKey { return true, errors.New("notification receiver changed") }
+	channel, err = channelhealth.Complete(next.DeliveryChannel, attempt, result.channelOutcome, now)
+	if err != nil {
+		return true, err
+	}
+	next.DeliveryChannel = channel
+	next.DeliveryChannelHistory, err = channelhealth.Observe(next.DeliveryChannelHistory, receiverKey, selected.IncidentID, result.channelOutcome, channel.Circuit, now)
+	if err != nil { return true, err }
 	for i, n := range next.Notifications {
 		if n.ID != selected.ID {
 			continue
@@ -212,9 +264,11 @@ func deliverOne(ctx context.Context, s *store, c *http.Client, target string, no
 		} else {
 			n.NextAttempt = now.Add(time.Duration(1<<uint(n.Attempts-1)) * 5 * time.Second)
 		}
-		audit,e:=deliveryaudit.RecordAttempt(n.DeliveryAudit,selected.Attempts,n.Status,result.label,now)
-		if e!=nil{return true,e}
-		n.DeliveryAudit=audit
+		audit, e := deliveryaudit.RecordAttempt(n.DeliveryAudit, selected.Attempts, n.Status, result.label, now)
+		if e != nil {
+			return true, e
+		}
+		n.DeliveryAudit = audit
 		next.Notifications[i] = n
 		return true, s.save(next)
 	}
