@@ -30,3 +30,15 @@ func TestGovernedExpiryAndTaskRevision(t *testing.T){
  if _,_,_,e=AdvanceProposal(a,l,1,ProposalTransition{2,"apply"},r);e==nil{t.Fatal("expired approval")}
  a,_,p,e:=AdvanceProposal(a,l,1,ProposalTransition{2,"cancel"},r);if e!=nil||p.Status!="expired"||len(a.Active)!=0||!ValidateActionLedger(a,r.AsOf){t.Fatal(a,p,e)}
 }
+
+func TestActionLedgerRetentionAccounting(t *testing.T) {
+ l,r:=governedFixture(t)
+ valid,_,err:=CreateProposal(ActionLedger{},l,ProposalRequest{1,2,"record_action"},r)
+ if err!=nil||!ValidateActionLedger(valid,r.AsOf){t.Fatal(valid,err)}
+ bad:=valid
+ bad.Sequence++
+ if ValidateActionLedger(bad,r.AsOf){t.Fatal("accepted missing retained proposal")}
+ bad=valid
+ bad.Evicted++
+ if ValidateActionLedger(bad,r.AsOf){t.Fatal("accepted impossible eviction count")}
+}
