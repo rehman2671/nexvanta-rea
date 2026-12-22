@@ -99,10 +99,10 @@ func makeDiagnosticDossier(s State,v diagnosticsession.Session,r selfhealth.Risk
  }
  out.IncidentEvicted=s.PlatformIncidents.Evicted;out.TaskEvicted=s.PlatformPreventive.Evicted;out.ActionEvicted=s.PlatformActions.Evicted
  out.Review=diagnosticsession.ReviewCase(v,r.AsOf)
- for _,o:=range v.Case.Owners{add(o.At,"administrator","case_owner_assigned",v.ID,o.Owner)}
- for _,e:=range v.Case.Escalations{add(e.At,"administrator","case_escalation_recorded",v.ID,e.Milestone)}
  out.Milestones=diagnosticsession.SessionMilestones(v)
  add:=func(at time.Time,source,kind string,id uint64,detail string){out.Milestones=append(out.Milestones,diagnosticsession.Milestone{At:at,Source:source,Kind:kind,ID:id,Detail:detail})}
+ for _,o:=range v.Case.Owners{add(o.At,"administrator","case_owner_assigned",v.ID,o.Owner)}
+ for _,e:=range v.Case.Escalations{add(e.At,"administrator","case_escalation_recorded",v.ID,e.Milestone)}
  add(link.IncidentOpenedAt,"linked_identity","incident_detected",link.IncidentID,link.IncidentRule)
  if out.RecoveredAt!=nil{add(*out.RecoveredAt,"incident_ledger","recovery_observed",link.IncidentID,"")}
  if link.TaskOpenedAt!=nil{add(*link.TaskOpenedAt,"linked_identity","maintenance_opened",link.TaskID,link.TaskRule)}
