@@ -36,6 +36,7 @@ import (
 	"eop.local/s1lab/internal/backloghealth"
 	"eop.local/s1lab/internal/selfhealth"
 	"eop.local/s1lab/internal/diagnosticsession"
+ "eop.local/s1lab/internal/problemmanagement"
 )
 
 const addr = "127.0.0.1:8443"
@@ -128,6 +129,7 @@ type Device struct {
 }
 type State struct {
 	DiagnosticSessions diagnosticsession.Ledger `json:"diagnostic_sessions,omitempty"`
+ ProblemObjectives problemmanagement.Objectives `json:"problem_objectives,omitempty"`
  WorkerRecovery WorkerRecoveryLedger `json:"worker_recovery,omitempty"`
  PlatformActions selfhealth.ActionLedger `json:"platform_actions,omitempty"`
  PlatformPreventive selfhealth.PreventiveLedger `json:"platform_preventive,omitempty"`
@@ -387,6 +389,10 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		fields = []string{"scope"}
 	case *diagnosticsession.Change:
 		fields = []string{"expected_revision", "action", "note"}
+	case *ObjectiveOpen:
+		fields = []string{"case_id", "owner"}
+	case *ObjectiveFinish:
+		fields = []string{"expected_revision"}
 	case *diagnosticsession.ResponsibilityRequest:
 		fields = []string{"expected_revision", "action", "label"}
 	case *CaseClosureRequest:
@@ -753,6 +759,10 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/diagnostic-sessions/{id}/closure-review", a.getCaseClosurePreflight)
 	m.HandleFunc("GET /lab/diagnostic-case-queue", a.getCaseQueue)
 	m.HandleFunc("GET /lab/platform-problems", a.getPlatformProblems)
+	m.HandleFunc("GET /lab/platform-objectives", a.getObjectives)
+	m.HandleFunc("GET /lab/platform-objectives-report", a.objectivesPage)
+	m.HandleFunc("POST /lab/platform-objectives", a.openProblemObjective)
+	m.HandleFunc("POST /lab/platform-objectives/{id}/finish", a.finishProblemObjective)
 	m.HandleFunc("GET /lab/platform-problems-report", a.platformProblemsPage)
 	m.HandleFunc("GET /lab/diagnostic-case-queue-report", a.caseQueuePage)
 	m.HandleFunc("POST /lab/diagnostic-sessions/{id}/assessment", a.assessDiagnosticCase)
