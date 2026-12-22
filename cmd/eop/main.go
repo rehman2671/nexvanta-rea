@@ -126,6 +126,7 @@ type Device struct {
 	CapacityIncidentHistory []CapacityIncident   `json:"capacity_incident_history,omitempty"`
 }
 type State struct {
+ PlatformIncidents selfhealth.Ledger `json:"platform_incidents,omitempty"`
 	DeliveryArchive deliveryaudit.Archive `json:"delivery_archive"`
 	DeliveryChannel channelhealth.State `json:"delivery_channel_health,omitempty"`
 	DeliveryChannelHistory channelhealth.History `json:"delivery_channel_history,omitempty"`
@@ -149,6 +150,9 @@ type State struct {
 }
 type store struct {
 	health selfhealth.Registry
+ healthEpoch string
+ incidentScanAt time.Time
+ incidentScanStatus string
 	mu  sync.Mutex
 	dir string
 	s   State
@@ -158,7 +162,10 @@ func (s *store) save(next State) (err error) {
 	start := time.Now()
 	s.health.Begin(selfhealth.Persistence,start)
 	defer func(){outcome:=selfhealth.OK; if err!=nil{outcome=selfhealth.Failed};s.health.Finish(selfhealth.Persistence,outcome,start,time.Now())}()
-	b, e := json.MarshalIndent(next, "", "  ")
+	return s.saveRaw(next)
+}
+func(s *store)saveRaw(next State)error{
+ b, e := json.MarshalIndent(next, "", "  ")
 	if e != nil {
 		return e
 	}
@@ -647,6 +654,8 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/delivery-channel-history", a.getDeliveryChannelHistory)
 	m.HandleFunc("GET /lab/notification-backlog", a.getBacklog)
 	m.HandleFunc("GET /lab/platform-health", a.getPlatformHealth)
+ m.HandleFunc("GET /lab/platform-incidents",a.getPlatformIncidents)
+ m.HandleFunc("GET /lab/platform-incidents-report",a.platformIncidentPage)
 	m.HandleFunc("GET /lab/platform-health-report", a.platformHealthPage)
 	m.HandleFunc("GET /lab/notification-backlog-report", a.backlogPage)
 	m.HandleFunc("GET /lab/delivery-channel-health-report", a.deliveryChannelHealthPage)
@@ -869,6 +878,7 @@ func main() {
 		go runHardwareSLAWorker(ctx, a.s)
 		a.s.health.Expect(selfhealth.Backlog,time.Now())
 		go runBacklogWorker(ctx, a.s)
+ go runPlatformIncidentWorker(ctx,a.s)
 			a.s.health.Expect(selfhealth.Notification,time.Now())
 			go runObservedNotificationWorker(ctx,a.s,c,args[2])
 			log.Print("Loopback-only lab with notification worker: ", origin)
@@ -885,6 +895,7 @@ func main() {
 		go runHardwareSLAWorker(ctx, a.s)
 		a.s.health.Expect(selfhealth.Backlog,time.Now())
 		go runBacklogWorker(ctx, a.s)
+ go runPlatformIncidentWorker(ctx,a.s)
 		log.Print("Loopback-only lab: ", origin)
 		must(s.ServeTLS(listener, "", ""))
 	case "enroll":
