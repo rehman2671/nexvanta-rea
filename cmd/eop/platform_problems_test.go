@@ -3,6 +3,7 @@ package main
 import (
  "encoding/json"
  "net/http"
+ "reflect"
  "testing"
  "time"
 
@@ -22,7 +23,7 @@ func TestPlatformProblemReviewHTTP(t *testing.T){
  l,_,err=diagnosticsession.AttachCase(l,1,1,diagnosticsession.CaseLink{IncidentID:2,Component:"persistence",IncidentRule:"repeated_failure",IncidentOpenedAt:later,TaskID:1,TaskRule:"latency_growth",TaskOpenedAt:&first,LinkedAt:at},at);if err!=nil{t.Fatal(err)}
  a.s.mu.Lock()
  next:=clone(a.s.s);next.PlatformIncidents=state.PlatformIncidents;next.PlatformPreventive=state.PlatformPreventive;next.DiagnosticSessions=l
- err=a.s.saveRaw(next);a.s.mu.Unlock();if err!=nil{t.Fatal(err)}
+ err=a.s.saveRaw(next);before:=clone(a.s.s);a.s.mu.Unlock();if err!=nil{t.Fatal(err)}
  for _,path:=range []string{"/lab/platform-problems","/lab/platform-problems-report"}{
   for _,auth:=range []bool{false,true}{
    req,e:=http.NewRequest("GET",srv.URL+path,nil);if e!=nil{t.Fatal(e)}
@@ -43,5 +44,5 @@ func TestPlatformProblemReviewHTTP(t *testing.T){
  p:=makePlatformProblems(bad,risk)
  if p.TaskStatus!="invalid_source"||len(p.Families)!=1||p.Families[0].CorrectiveLinks[0].Status!="invalid_source"{t.Fatal(p)}
  a.s.mu.Lock();defer a.s.mu.Unlock()
- if a.s.s.DiagnosticSessions.Sessions[0].Revision!=2||a.s.s.PlatformIncidents.Sequence!=2||a.s.s.PlatformPreventive.Active[0].Revision!=1{t.Fatal("read-only report mutated persisted state")}
+ if !reflect.DeepEqual(before,a.s.s){t.Fatal("read-only report mutated persisted state")}
 }
