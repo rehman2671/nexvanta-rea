@@ -46,6 +46,7 @@ func validRecoveryReview(l WorkerRecoveryLedger,now time.Time)bool{
 func buildRecoveryCircuit(l WorkerRecoveryLedger,now time.Time)RecoveryCircuit{
  out:=RecoveryCircuit{Status:"closed",Review:l.Review,Sequence:l.Sequence,Recommendation:"Review dry-run preconditions before requesting a restart."}
  if !validRecoveryLedger(l,now){out.Status="invalid_audit";out.Recommendation="Inspect recovery audit integrity; do not execute recovery.";return out}
+ out.OpenedBy=l.CircuitOpenedBy
  for _,r:=range l.Records{
   switch r.Status{
   case "restart_authorized":out.Pending++
@@ -62,7 +63,7 @@ func buildRecoveryCircuit(l WorkerRecoveryLedger,now time.Time)RecoveryCircuit{
    if out.ConsecutiveUnsuccessful>=recoveryFailureThreshold&&out.OpenedBy==0{out.OpenedBy=r.ID}
   }
  }
- if out.OpenedBy!=0{out.Status="open";out.Recommendation="Review worker failure, persistence, delivery lease and receiver evidence before explicitly acknowledging the safety circuit."}
+ if out.OpenedBy!=0{if out.ConsecutiveUnsuccessful<recoveryFailureThreshold{out.ConsecutiveUnsuccessful=recoveryFailureThreshold};out.Status="open";out.Recommendation="Review worker failure, persistence, delivery lease and receiver evidence before explicitly acknowledging the safety circuit."}
  if out.TimedOut>0{out.Recommendation+=" Retained verification timeouts warrant scanner and worker-progress review; timeout does not establish a crash."}
  if out.Unverified>0{out.Recommendation+=" Process-change outcomes lack execution confirmation; review retained audit before intervention."}
  return out
@@ -77,6 +78,7 @@ func reviewRecoveryCircuit(l WorkerRecoveryLedger,in RecoveryReviewRequest,now t
  c:=buildRecoveryCircuit(l,now)
  if c.Status!="open"||c.Pending!=0||!in.Confirm||in.Reason!="operator_review_completed"||in.ExpectedSequence!=l.Sequence||in.ExpectedReviewCount!=l.Review.Count||l.Review.Count==^uint64(0){return l,false}
  l.Review=RecoveryReview{ThroughSequence:l.Sequence,Count:l.Review.Count+1,At:now.UTC(),Reason:in.Reason}
+ l.CircuitOpenedBy=0
  if !validRecoveryLedger(l,now){return l,false}
  return l,true
 }
