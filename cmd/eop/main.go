@@ -762,7 +762,7 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/diagnostic-case-queue", a.getCaseQueue)
 	m.HandleFunc("GET /lab/platform-problems", a.getPlatformProblems)
 	m.HandleFunc("GET /lab/platform-management", a.getManagementReport)
-	m.HandleFunc("GET /lab/platform-management-report", a.managementPage)
+	m.HandleFunc("GET /lab/platform-management-report", a.platformManagementPage)
 	m.HandleFunc("GET /lab/platform-objectives", a.getObjectives)
 	m.HandleFunc("GET /lab/platform-objectives-report", a.objectivesPage)
 	m.HandleFunc("POST /lab/platform-objectives", a.openProblemObjective)
