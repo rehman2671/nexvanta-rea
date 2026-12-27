@@ -49,7 +49,7 @@ func ClaimAny(l Ledger,device string,streams []string,now time.Time)(Ledger,*Job
  if count>=FleetClaims{return l,nil,nil}
  best:=-1
  for i,r:=range l.Records{
-  if r.DeviceID!=device||!ready[r.Stream]||DispatchStatus(r,now)!="available_for_poll"||!now.After(r.OpenedAt){continue}
+  if r.DeviceID!=device||!ready[r.Stream]||DispatchStatus(r,now)!="available_for_poll"||!now.After(r.OpenedAt)||!campaignAdmits(l,r.ID,now){continue}
   // Hypothesis-specific requests precede generic coverage refreshes. Within
   // either class the immutable request ID supplies FIFO order.
   if best<0||(l.Records[best].Hypothesis=="coverage_gap"&&r.Hypothesis!="coverage_gap"){best=i}

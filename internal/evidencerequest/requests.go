@@ -30,6 +30,9 @@ type Ledger struct {
  Sequence uint64 `json:"sequence"`
  Evicted uint64 `json:"evicted"`
  Records []Request `json:"records"`
+ CampaignSequence uint64 `json:"campaign_sequence,omitempty"`
+ CampaignEvicted uint64 `json:"campaign_evicted,omitempty"`
+ Campaigns []Campaign `json:"campaigns,omitempty"`
 }
 // Only existing bounded snapshot streams are requestable. A refresh cannot
 // satisfy an external dump, power, workload or reproduction requirement.
@@ -68,7 +71,7 @@ func Validate(l Ledger,now time.Time)bool{
    if r.Status=="reassessed"{if r.Evidence==nil||!qualifies(r,*r.Evidence,*r.FinishedAt){return false}}else if r.Evidence!=nil{return false}
   default:return false
   }
- };return true
+ };return validCampaigns(l,now)
 }
 func Open(l Ledger,r Request,now time.Time)(Ledger,Request,error){
  bad:=func()(Ledger,Request,error){return l,Request{},errors.New("request admission rejected")}
@@ -76,7 +79,7 @@ func Open(l Ledger,r Request,now time.Time)(Ledger,Request,error){
  r.ID=l.Sequence+1;r.Revision=1;r.OpenedAt=now;r.Status="awaiting_snapshot";r.FinishedAt=nil;r.Evidence=nil;r.Delivery=nil
  next:=l;next.Records=append([]Request{},l.Records...)
  if len(next.Records)==Limit{
-  i:=-1;for j,v:=range next.Records{if v.Status!="awaiting_snapshot"&&!protectDelivery(v,now){i=j;break}}
+  i:=-1;for j,v:=range next.Records{if v.Status!="awaiting_snapshot"&&!protectDelivery(v,now)&&!campaignPinned(l,v.ID){i=j;break}}
   if i<0{return bad()};next.Records=append(next.Records[:i],next.Records[i+1:]...);next.Evicted++
  }
  next.Sequence++;next.Records=append(next.Records,r)
