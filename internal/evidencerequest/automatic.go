@@ -24,6 +24,7 @@ func OpenAutomaticCampaign(l Ledger,current,confirmed []string,stream,hypothesis
  if !Validate(next,now){return l,Campaign{},errors.New("invalid automatic campaign")};return next,c,nil
 }
 func automaticChild(l Ledger,id uint64)bool{
+ if r:=campaignRequest(l,id);r!=nil&&r.RetryOf!=0{return true}
  for _,c:=range l.Campaigns{if c.Automatic&&c.Status=="open"{for _,t:=range c.Targets{if t.RequestID==id{return true}}}};return false
 }
 func autoQualifies(r Request,o Observation,now time.Time)bool{
@@ -56,6 +57,15 @@ func AdvanceAutomatic(l Ledger,now time.Time,observe func(Request)*Observation)(
    for i,v:=range n.Campaigns{if v.ID==c.ID{n.Campaigns[i]=closed;break}}
    if !Validate(n,now){return l,0,errors.New("invalid automatic closure")};next=n;changes++
   }
+ }
+ // Retries are individually authorized, outside closed campaign membership.
+ for _,r:=range l.Records{
+  if changes>=AutoScanLimit{return next,changes,nil}
+  if r.RetryOf==0||r.Status!="awaiting_snapshot"||!now.After(r.OpenedAt)||reserved(r,now){continue}
+  o:=observe(r);action:=""
+  if o!=nil&&autoQualifies(r,*o,now){action="auto_reassess"}else if !now.Before(r.OpenedAt.Add(DispatchWindow)){action="expire";o=nil}
+  if action==""{continue}
+  n,_,err:=Finish(next,r.ID,r.Revision,action,o,now);if err!=nil{return l,0,err};next=n;changes++
  }
  return next,changes,nil
 }
