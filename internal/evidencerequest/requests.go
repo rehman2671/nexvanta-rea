@@ -26,6 +26,9 @@ type Request struct {
  Evidence *Observation `json:"evidence,omitempty"`
  Delivery *Delivery `json:"delivery,omitempty"`
  AutomaticResolution bool `json:"automatic_resolution,omitempty"`
+ RetryOf uint64 `json:"retry_of,omitempty"`
+ RetryAttempt int `json:"retry_attempt,omitempty"`
+ RetriedBy uint64 `json:"retried_by,omitempty"`
 }
 type Ledger struct {
  Sequence uint64 `json:"sequence"`
@@ -74,15 +77,18 @@ func Validate(l Ledger,now time.Time)bool{
    if r.Status=="expired_unresolved"&&(!r.AutomaticResolution||r.FinishedAt.Before(r.OpenedAt.Add(DispatchWindow))){return false}
   default:return false
   }
- };return validCampaigns(l,now)
+ };return validCampaigns(l,now)&&validRetries(l)
 }
 func Open(l Ledger,r Request,now time.Time)(Ledger,Request,error){
+ return openRequest(l,r,now,0)
+}
+func openRequest(l Ledger,r Request,now time.Time,protectID uint64)(Ledger,Request,error){
  bad:=func()(Ledger,Request,error){return l,Request{},errors.New("request admission rejected")}
  if !Validate(l,now)||l.Sequence==^uint64(0){return bad()}
- r.ID=l.Sequence+1;r.Revision=1;r.OpenedAt=now;r.Status="awaiting_snapshot";r.FinishedAt=nil;r.Evidence=nil;r.Delivery=nil;r.AutomaticResolution=false
+ r.ID=l.Sequence+1;r.Revision=1;r.OpenedAt=now;r.Status="awaiting_snapshot";r.FinishedAt=nil;r.Evidence=nil;r.Delivery=nil;r.AutomaticResolution=false;r.RetryOf=0;r.RetryAttempt=0;r.RetriedBy=0
  next:=l;next.Records=append([]Request{},l.Records...)
  if len(next.Records)==Limit{
-  i:=-1;for j,v:=range next.Records{if v.Status!="awaiting_snapshot"&&!protectDelivery(v,now)&&!campaignPinned(l,v.ID){i=j;break}}
+  i:=-1;for j,v:=range next.Records{if v.ID!=protectID&&v.Status!="awaiting_snapshot"&&!protectDelivery(v,now)&&!campaignPinned(l,v.ID){i=j;break}}
   if i<0{return bad()};next.Records=append(next.Records[:i],next.Records[i+1:]...);next.Evicted++
  }
  next.Sequence++;next.Records=append(next.Records,r)
