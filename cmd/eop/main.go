@@ -393,7 +393,9 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		fields = []string{"scope"}
 	case *diagnosticsession.Change:
 		fields = []string{"expected_revision", "action", "note"}
-	case *AgentEvidencePoll:
+	case *AgentEvidenceBatchPoll:
+  fields=[]string{"streams"}
+ case *AgentEvidencePoll:
   fields=[]string{"stream"}
  case *AgentEvidenceResult:
   fields=[]string{"id","claimed_at","outcome"}
@@ -661,6 +663,7 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("POST /lab/agent/application", a.ingestApplication)
 	m.HandleFunc("POST /lab/agent/performance", a.ingestPerformance)
 	m.HandleFunc("POST /lab/agent/evidence/poll",a.pollAgentEvidence)
+	m.HandleFunc("POST /lab/agent/evidence/poll-batch",a.pollAgentEvidenceBatch)
 	m.HandleFunc("POST /lab/agent/evidence/result",a.reportAgentEvidence)
 	m.HandleFunc("GET /lab/performance/{id}", a.getPerformance)
 	m.HandleFunc("GET /lab/incidents", a.getIncidents)
