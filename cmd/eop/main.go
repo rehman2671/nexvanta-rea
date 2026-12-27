@@ -158,6 +158,8 @@ type State struct {
 	Notifications []Notification    `json:"notifications,omitempty"`
 }
 type store struct {
+ evidenceCampaignScanAt time.Time
+ evidenceCampaignScanStatus string
  objectiveScanAt time.Time
  objectiveScanStatus string
  caseScanAt time.Time
@@ -788,6 +790,8 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/endpoint-workbench-report/{id}", a.endpointWorkbenchPage)
 	m.HandleFunc("GET /lab/endpoint-evidence/{id}", a.getEndpointEvidence)
 	m.HandleFunc("GET /lab/evidence-campaigns", a.getEvidenceCampaigns)
+	m.HandleFunc("GET /lab/evidence-groups", a.getEvidenceGroup)
+	m.HandleFunc("POST /lab/evidence-groups", a.openAutomaticEvidenceGroup)
 	m.HandleFunc("GET /lab/evidence-campaigns-report", a.evidenceCampaignsPage)
 	m.HandleFunc("POST /lab/evidence-campaigns", a.openEvidenceCampaign)
 	m.HandleFunc("POST /lab/evidence-campaigns/{id}/transition", a.transitionEvidenceCampaign)
