@@ -26,6 +26,10 @@ func RetryStatus(l Ledger,r Request,now time.Time)string{
  for _,v:=range l.Records{if v.DeviceID==r.DeviceID&&v.Source==r.Source&&v.Stream==r.Stream&&v.Hypothesis==r.Hypothesis&&v.ID>r.ID{return "newer_request_exists"}}
  return "eligible_for_review"
 }
+func retryPinned(l Ledger,id uint64)bool{
+ for _,r:=range l.Records{if r.RetryOf==id||r.RetriedBy==id{return true}}
+ return false
+}
 func sameRetryScope(a,b Request)bool{return a.DeviceID==b.DeviceID&&a.Source==b.Source&&a.Stream==b.Stream&&a.Hypothesis==b.Hypothesis}
 func validRetries(l Ledger)bool{
  for _,r:=range l.Records{
@@ -33,7 +37,7 @@ func validRetries(l Ledger)bool{
   if r.RetryOf!=0{
    if r.Source!="native"||r.RetryOf>=r.ID||campaignPinned(l,r.ID){return false}
    p:=campaignRequest(l,r.RetryOf)
-   if p==nil{if l.Evicted==0{return false}}else{
+   if p==nil{return false}else{
     reason:=retryReason(*p)
     if (reason!="unclaimed_expired"&&reason!="reported_failure")||p.RetriedBy!=r.ID||p.RetryAttempt+1!=r.RetryAttempt||!sameRetryScope(*p,r)||p.FinishedAt==nil||r.OpenedAt.Before(p.FinishedAt.Add(retryDelay(p.RetryAttempt))){return false}
    }
@@ -42,7 +46,7 @@ func validRetries(l Ledger)bool{
    reason:=retryReason(r)
    if r.RetriedBy<=r.ID||r.RetriedBy>l.Sequence||r.RetryAttempt>=RetryLimit||(reason!="unclaimed_expired"&&reason!="reported_failure"){return false}
    child:=campaignRequest(l,r.RetriedBy)
-   if child==nil{if l.Evicted==0{return false}}else if child.RetryOf!=r.ID||child.RetryAttempt!=r.RetryAttempt+1||!sameRetryScope(r,*child){return false}
+   if child==nil||child.RetryOf!=r.ID||child.RetryAttempt!=r.RetryAttempt+1||!sameRetryScope(r,*child){return false}
   }
  };return true
 }
