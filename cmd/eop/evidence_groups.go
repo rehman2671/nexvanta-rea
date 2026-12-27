@@ -55,7 +55,8 @@ func(a *app)openAutomaticEvidenceGroup(w http.ResponseWriter,r *http.Request){
  if err=a.s.saveRaw(state);err!=nil{fail(w,503,"campaign persistence unavailable");return}
  jsonOut(w,201,c)
 }
-// Only opted-in group campaigns advance. Existing scanner, no extra worker.
+// Only opted-in group campaigns and explicitly authorized retries advance.
+// Existing scanner, no extra worker.
 // The adapter never accepts client-supplied evidence or invents observations.
 func advanceEvidenceCampaigns(s State,now time.Time)(evidencerequest.Ledger,int,error){
  return evidencerequest.AdvanceAutomatic(s.EndpointEvidence,now,func(r evidencerequest.Request)*evidencerequest.Observation{
