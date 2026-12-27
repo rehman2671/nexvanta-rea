@@ -24,3 +24,10 @@ func TestRetryUncertainAndReportedFailure(t *testing.T){
  l,r,e:=Retry(l,2,2,n);if e!=nil||r.ID!=3{t.Fatal(r,e)}
  end:=n.Add(time.Second);l,_,e=AdvanceAutomatic(l,end,func(Request)*Observation{return &Observation{"native",end,end,"not_applicable"}});if e!=nil||l.Records[2].Status!="reassessed"{t.Fatal(l,e)}
 }
+
+func TestRetryLineageRetentionPin(t *testing.T) {
+ l:=Ledger{Records:[]Request{{ID:1,RetriedBy:2},{ID:2,RetryOf:1,RetryAttempt:1}}}
+ if !retryPinned(l,1)||!retryPinned(l,2){t.Fatal("retry lineage must remain retained")}
+ l.Records[0].RetriedBy=0;l.Records[1].RetryOf=0
+ if retryPinned(l,1)||retryPinned(l,2){t.Fatal("unlinked records should not be pinned")}
+}
