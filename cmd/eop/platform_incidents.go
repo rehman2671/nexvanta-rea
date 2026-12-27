@@ -34,6 +34,7 @@ func runPlatformIncidentWorker(ctx context.Context,s *store){
   if err:=scanWorkerRecovery(s);err!=nil{log.Print("worker recovery audit update failed")}
   if err:=scanCaseEscalations(s);err!=nil{log.Print("case escalation scan failed")}
   if err:=scanProblemObjectives(s);err!=nil{log.Print("corrective objective scan failed")}
+  if err:=scanEvidenceCampaigns(s);err!=nil{log.Print("evidence campaign scan failed")}
   select{case <-ctx.Done():return;case <-ticker.C:}
  }
 }

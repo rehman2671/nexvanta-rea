@@ -25,6 +25,7 @@ type Request struct {
  FinishedAt *time.Time `json:"finished_at,omitempty"`
  Evidence *Observation `json:"evidence,omitempty"`
  Delivery *Delivery `json:"delivery,omitempty"`
+ AutomaticResolution bool `json:"automatic_resolution,omitempty"`
 }
 type Ledger struct {
  Sequence uint64 `json:"sequence"`
@@ -65,10 +66,12 @@ func Validate(l Ledger,now time.Time)bool{
   if !validDelivery(r,now){return false}
   switch r.Status{
   case "awaiting_snapshot":
-   k:=[4]string{r.DeviceID,r.Source,r.Stream,r.Hypothesis};if seen[k]||r.Revision!=1||r.FinishedAt!=nil||r.Evidence!=nil{return false};seen[k]=true
-  case "reassessed","cancelled":
+   k:=[4]string{r.DeviceID,r.Source,r.Stream,r.Hypothesis};if seen[k]||r.Revision!=1||r.FinishedAt!=nil||r.Evidence!=nil||r.AutomaticResolution{return false};seen[k]=true
+  case "reassessed","cancelled","expired_unresolved":
    if r.Revision!=2||r.FinishedAt==nil||!r.FinishedAt.After(r.OpenedAt)||r.FinishedAt.After(now){return false}
    if r.Status=="reassessed"{if r.Evidence==nil||!qualifies(r,*r.Evidence,*r.FinishedAt){return false}}else if r.Evidence!=nil{return false}
+   if r.AutomaticResolution{if r.Source!="native"||r.Status=="cancelled"||(r.Status=="reassessed"&&!autoQualifies(r,*r.Evidence,*r.FinishedAt)){return false}}
+   if r.Status=="expired_unresolved"&&(!r.AutomaticResolution||r.FinishedAt.Before(r.OpenedAt.Add(DispatchWindow))){return false}
   default:return false
   }
  };return validCampaigns(l,now)
@@ -76,7 +79,7 @@ func Validate(l Ledger,now time.Time)bool{
 func Open(l Ledger,r Request,now time.Time)(Ledger,Request,error){
  bad:=func()(Ledger,Request,error){return l,Request{},errors.New("request admission rejected")}
  if !Validate(l,now)||l.Sequence==^uint64(0){return bad()}
- r.ID=l.Sequence+1;r.Revision=1;r.OpenedAt=now;r.Status="awaiting_snapshot";r.FinishedAt=nil;r.Evidence=nil;r.Delivery=nil
+ r.ID=l.Sequence+1;r.Revision=1;r.OpenedAt=now;r.Status="awaiting_snapshot";r.FinishedAt=nil;r.Evidence=nil;r.Delivery=nil;r.AutomaticResolution=false
  next:=l;next.Records=append([]Request{},l.Records...)
  if len(next.Records)==Limit{
   i:=-1;for j,v:=range next.Records{if v.Status!="awaiting_snapshot"&&!protectDelivery(v,now)&&!campaignPinned(l,v.ID){i=j;break}}
@@ -92,6 +95,8 @@ func Finish(l Ledger,id,revision uint64,action string,o *Observation,now time.Ti
  for i,r:=range l.Records{if r.ID==id{
   if r.Status!="awaiting_snapshot"||r.Revision!=revision||!now.After(r.OpenedAt){return bad()}
   switch action{case "reassess":if o==nil||!qualifies(r,*o,now){return bad()};v:=*o;r.Evidence=&v;r.Status="reassessed"
+  case "auto_reassess":if !automaticChild(l,id)||o==nil||!autoQualifies(r,*o,now)||reserved(r,now){return bad()};v:=*o;r.Evidence=&v;r.Status="reassessed";r.AutomaticResolution=true
+  case "expire":if !automaticChild(l,id)||o!=nil||now.Before(r.OpenedAt.Add(DispatchWindow)){return bad()};r.Status="expired_unresolved";r.AutomaticResolution=true
   case "cancel":if o!=nil{return bad()};r.Status="cancelled"
   default:return bad()}
   r.Revision++;r.FinishedAt=&now;next:=l;next.Records=append([]Request{},l.Records...);next.Records[i]=r
