@@ -23,6 +23,8 @@ type Campaign struct {
  ClosedAt *time.Time `json:"closed_at,omitempty"`
  Status string `json:"status"`
  Targets []CampaignTarget `json:"targets"`
+ Automatic bool `json:"automatic,omitempty"`
+ AutoClosed bool `json:"auto_closed,omitempty"`
 }
 func campaignRequest(l Ledger,id uint64)*Request{
  for i:=range l.Records{if l.Records[i].ID==id{return &l.Records[i]}};return nil
@@ -33,13 +35,14 @@ func validCampaigns(l Ledger,now time.Time)bool{
  for _,c:=range l.Campaigns{
   if c.ID<=last||c.ID>l.CampaignSequence||!Allowed(c.Hypothesis,c.Stream)||c.OpenedAt.IsZero()||c.OpenedAt.After(now)||len(c.Targets)==0||len(c.Targets)>CampaignTargets{return false};last=c.ID
   switch c.Status{case "open":if c.Revision!=1||c.ClosedAt!=nil{return false};case "closed","cancelled":if c.Revision!=2||c.ClosedAt==nil||!c.ClosedAt.After(c.OpenedAt)||c.ClosedAt.After(now){return false};default:return false}
+  if c.AutoClosed&&(!c.Automatic||c.Status!="closed"){return false}
   seen:=map[string]bool{}
   for _,t:=range c.Targets{
    if !validIdentity(t.DeviceID)||seen[t.DeviceID]||t.RequestID==0||t.RequestID>l.Sequence||used[t.RequestID]{return false};seen[t.DeviceID]=true;used[t.RequestID]=true
    r:=campaignRequest(l,t.RequestID)
    if r!=nil&&(r.DeviceID!=t.DeviceID||r.Source!="native"||r.Stream!=c.Stream||r.Hypothesis!=c.Hypothesis||!r.OpenedAt.Equal(c.OpenedAt)){return false}
    if c.Status=="open"{if r==nil||t.FinalStatus!=""{return false}}else{
-    if t.FinalStatus!="reassessed"&&t.FinalStatus!="cancelled"{return false}
+    if t.FinalStatus!="reassessed"&&t.FinalStatus!="cancelled"&&(t.FinalStatus!="expired_unresolved"||!c.Automatic){return false}
     if r==nil{if l.Evicted==0{return false}}else if r.Status!=t.FinalStatus||r.FinishedAt==nil||r.FinishedAt.After(*c.ClosedAt){return false}
    }
   }
@@ -102,6 +105,7 @@ type CampaignReview struct{
  Pending int `json:"pending"`
  Reassessed int `json:"reassessed"`
  Cancelled int `json:"cancelled"`
+ Expired int `json:"expired_unresolved"`
  Reserved int `json:"reserved"`
  Rows []TargetReview `json:"rows"`
 }
@@ -112,7 +116,7 @@ func ReviewCampaigns(l Ledger,now time.Time)([]CampaignReview,bool){
   for _,t:=range c.Targets{
    row:=TargetReview{CampaignTarget:t,RequestStatus:t.FinalStatus,Dispatch:"not_retained"}
    if r:=campaignRequest(l,t.RequestID);r!=nil{row.RequestStatus=r.Status;row.Dispatch=DispatchStatus(*r,now);if reserved(*r,now){v.Reserved++}}
-   switch row.RequestStatus{case "awaiting_snapshot":v.Pending++;case "reassessed":v.Reassessed++;case "cancelled":v.Cancelled++};v.Rows=append(v.Rows,row)
+   switch row.RequestStatus{case "awaiting_snapshot":v.Pending++;case "reassessed":v.Reassessed++;case "cancelled":v.Cancelled++;case "expired_unresolved":v.Expired++};v.Rows=append(v.Rows,row)
   };out=append(out,v)
  };return out,true
 }
