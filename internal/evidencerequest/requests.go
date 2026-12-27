@@ -88,7 +88,7 @@ func openRequest(l Ledger,r Request,now time.Time,protectID uint64)(Ledger,Reque
  r.ID=l.Sequence+1;r.Revision=1;r.OpenedAt=now;r.Status="awaiting_snapshot";r.FinishedAt=nil;r.Evidence=nil;r.Delivery=nil;r.AutomaticResolution=false;r.RetryOf=0;r.RetryAttempt=0;r.RetriedBy=0
  next:=l;next.Records=append([]Request{},l.Records...)
  if len(next.Records)==Limit{
-  i:=-1;for j,v:=range next.Records{if v.ID!=protectID&&v.Status!="awaiting_snapshot"&&!protectDelivery(v,now)&&!campaignPinned(l,v.ID){i=j;break}}
+  i:=-1;for j,v:=range next.Records{if v.ID!=protectID&&v.Status!="awaiting_snapshot"&&!protectDelivery(v,now)&&!campaignPinned(l,v.ID)&&!retryPinned(l,v.ID){i=j;break}}
   if i<0{return bad()};next.Records=append(next.Records[:i],next.Records[i+1:]...);next.Evicted++
  }
  next.Sequence++;next.Records=append(next.Records,r)
