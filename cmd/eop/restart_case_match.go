@@ -87,6 +87,10 @@ func matchRestartCasesWithHistory(d Device, r *RestartInvestigationReport, now t
 		now.Sub(snapshot.CollectedAt) > 15*time.Minute || len(snapshot.Events) > eventLimit {
 		return out
 	}
+	if history.DeviceID != d.ID {
+		out.Status = "history_unavailable"
+		return out
+	}
 	switch history.Status {
 	case "history_incomplete", "history_limit_exceeded":
 		out.Status = "history_unavailable"
