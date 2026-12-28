@@ -61,5 +61,5 @@ func TestNotificationPersistenceReplay(t *testing.T) {
  restored,err=loadStore(dir);if err!=nil{t.Fatal(err)}
  if got:=restored.s.Notifications[0];got.Status!="delivered"||got.Attempts!=1||!got.NextAttempt.IsZero(){t.Fatal(got)}
  if ok,err:=deliverOne(context.Background(),restored,c,"http://127.0.0.1:8444/notifications",n.Add(time.Minute));ok||err!=nil{t.Fatal(ok,err)}
- if !reflect.DeepEqual(calls,[]string{base.ID,base.ID}){t.Fatal(calls)}
+ if !reflect.DeepEqual(calls,[]string{base.ID}){t.Fatal(calls)}
 }
