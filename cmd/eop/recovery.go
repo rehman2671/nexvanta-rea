@@ -78,8 +78,8 @@ func observeRecovery(v DiagnosticIncident, d Device, now time.Time) DiagnosticIn
 		// A recurrence must be a distinct, strictly post-action record. Reused
 		// opening IDs and records exactly on the action boundary are not proof.
 		used := map[uint64]bool{}
-		for _, id := range v.Evidence {
-			if id != 0 { used[id] = true }
+		for _, evidence := range v.Evidence {
+			if evidence.RecordID != 0 { used[evidence.RecordID] = true }
 		}
 		boundaryMarker, reusedMarker := false, false
 		for _, e := range s.Events {
