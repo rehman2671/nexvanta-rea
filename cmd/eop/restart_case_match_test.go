@@ -116,3 +116,30 @@ func TestRestartCaseMatchHistoryLimitsAndOutcomes(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+func TestRestartCaseMatchAllowsSharedAdjacentEvidence(t *testing.T) {
+	d, r, now := caseMatchFixture(t)
+	snapshot := d.Reliability.Snapshot
+	thirdAt := now.Add(-30 * time.Minute)
+	code := uint32(159)
+	thirdBoot := boot(5, thirdAt)
+	thirdMarker := unclean(6, thirdAt.Add(time.Minute))
+	thirdMarker.Bugcheck = &code
+	snapshot.Events = append(snapshot.Events, thirdBoot, thirdMarker)
+	d.Reliability = &StoredReliability{snapshot, now}
+	secondAt := r.RecurrenceIntervals[0].LaterAt
+	r.RecurrenceIntervals = append(r.RecurrenceIntervals, RestartRecurrenceInterval{
+		EarlierAt: secondAt, LaterAt: thirdAt, EarlierRecord: 3, LaterRecord: 5,
+		GapSeconds: int64(thirdAt.Sub(secondAt) / time.Second), Code: code,
+		EarlierSignatureRecords: []uint64{4}, LaterSignatureRecords: []uint64{6},
+	})
+	history := RestartCaseHistory{DeviceID: d.ID, Status: "retained_closed_cases", Cases: []RestartCase{
+		historicalCase(sourceFixture, now.Add(-3*time.Hour), []uint64{50, 51}, 55, 159, "not_established"),
+	}}
+	out := matchRestartCasesWithHistory(d, r, now, history)
+	if out.Status != "historical_matches_for_review" || len(out.Items) != 1 ||
+		len(out.Items[0].CurrentBootRecords) != 3 || len(out.Items[0].CurrentSignatureRecords) != 3 ||
+		out.Items[0].MatchingCases != 1 {
+		t.Fatal(out)
+	}
+}
