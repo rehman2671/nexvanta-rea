@@ -97,6 +97,11 @@ func TestRestartCaseMatchFailsClosedOnInvalidCurrentEvidence(t *testing.T) {
 	if out := matchRestartCasesWithHistory(d, r, now, wrongHistory); out.Status != "history_unavailable" || len(out.Items) != 0 {
 		t.Fatal("cross-device history accepted", out)
 	}
+	staleHistory := history
+	staleHistory.AsOf = now.Add(-time.Second)
+	if out := matchRestartCasesWithHistory(d, r, now, staleHistory); out.Status != "history_unavailable" || len(out.Items) != 0 {
+		t.Fatal("stale history accepted", out)
+	}
 }
 
 func TestRestartCaseMatchHistoryLimitsAndOutcomes(t *testing.T) {
