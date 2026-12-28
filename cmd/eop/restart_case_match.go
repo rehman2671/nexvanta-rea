@@ -58,7 +58,7 @@ type restartCaseMatchGroup struct {
 }
 
 func matchRestartCases(d Device, r *RestartInvestigationReport, now time.Time) RestartCaseMatchReport {
-	if r == nil || len(r.RecurrenceIntervals) == 0 {
+	if r != nil && (r.Status == "candidate_review" || r.Status == "repeated_unexpected_candidates") && len(r.RecurrenceIntervals) == 0 {
 		return RestartCaseMatchReport{
 			Status: "no_recurrence_review", Items: []RestartCaseMatch{},
 			Limitation: "Same-device, same-source numeric code overlap with retained closed-unverified cases only. Closure must precede all current supporting observations and record IDs must not overlap. Historical observations are not verified fixes, causal matches or recommended actions. Outcome counts are not success rates. At most ten case details are displayed per code group and sixteen code groups are retained.",
