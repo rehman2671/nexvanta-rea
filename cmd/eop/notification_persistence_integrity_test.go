@@ -54,7 +54,7 @@ func TestNotificationPersistenceReplay(t *testing.T) {
  calls:=[]string{}
  c:=&http.Client{Transport:deliveryIntegrityTransport(func(r *http.Request)(*http.Response,error){calls=append(calls,r.Header.Get("Idempotency-Key"));return &http.Response{StatusCode:204,Body:io.NopCloser(strings.NewReader(""))},nil})}
  s.dir=filepath.Join(dir,"missing")
- if ok,err:=deliverOne(context.Background(),s,c,"http://127.0.0.1:8444/notifications",n);!ok||err==nil||s.s.Notifications[0].Status!="pending"||s.s.Notifications[0].Attempts!=0{t.Fatal(ok,err,s.s.Notifications)}
+ if ok,err:=deliverOne(context.Background(),s,c,"http://127.0.0.1:8444/notifications",n);ok||err==nil||len(calls)!=0||s.s.Notifications[0].Status!="pending"||s.s.Notifications[0].Attempts!=0{t.Fatal(ok,err,s.s.Notifications,calls)}
  restored,err:=loadStore(dir);if err!=nil{t.Fatal(err)}
  if restored.s.Notifications[0].Status!="pending"||restored.s.Notifications[0].Attempts!=0{t.Fatal(restored.s.Notifications)}
  if ok,err:=deliverOne(context.Background(),restored,c,"http://127.0.0.1:8444/notifications",n.Add(time.Second));!ok||err!=nil{t.Fatal(ok,err)}
