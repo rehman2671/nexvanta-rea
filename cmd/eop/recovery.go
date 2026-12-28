@@ -44,6 +44,20 @@ func postActionFailure(rule string, e ReliabilityEvent) bool {
 	return rule == "REL-003" && applicationKind(e.Provider, e.EventID) != ""
 }
 
+func recoveryEvidenceValid(rule string, s ReliabilitySnapshot) bool {
+	if !uuidRE.MatchString(s.DeviceID) || s.CollectedAt.IsZero() || len(s.Events) >= eventLimit {
+		return false
+	}
+	if len(s.Events) == 0 {
+		if rule == "REL-002" { return s.Source == sourceWindows || s.Source == sourceFixture }
+		if rule == "REL-003" { return s.Source == sourceApplication || s.Source == sourceFixture }
+		return false
+	}
+	if rule == "REL-002" { return reliabilityEvidenceValid(s) }
+	if rule == "REL-003" { return applicationEvidenceValid(ApplicationSnapshot(s)) }
+	return false
+}
+
 func observeRecovery(v DiagnosticIncident, d Device, now time.Time) DiagnosticIncident {
 	if v.Status != "awaiting_verification" || v.Recovery == nil {
 		return v
@@ -58,6 +72,7 @@ func observeRecovery(v DiagnosticIncident, d Device, now time.Time) DiagnosticIn
 	}
 	reset := func(status string) {
 		q.Status = status
+		q.Recurrence = nil
 		q.FirstAt = time.Time{}
 		q.LastAt = time.Time{}
 		q.FirstReceived = time.Time{}
@@ -65,19 +80,37 @@ func observeRecovery(v DiagnosticIncident, d Device, now time.Time) DiagnosticIn
 	}
 	prevReceived := q.LastReceived
 	q.LastReceived = received
-	if d.Disabled || s.Source != v.Source || !s.CollectedAt.After(q.ActionAt) || !received.After(q.ActionAt) || received.After(now) || s.CollectedAt.After(received) || received.Sub(s.CollectedAt) > recoveryFresh || now.Sub(received) > recoveryFresh {
+	validSnapshot := recoveryEvidenceValid(v.Rule, s)
+	if d.Disabled || s.DeviceID != d.ID || !validSnapshot || s.Source != v.Source || !s.CollectedAt.After(q.ActionAt) || !received.After(q.ActionAt) || received.After(now) || s.CollectedAt.After(received) || received.Sub(s.CollectedAt) > recoveryFresh || now.Sub(received) > recoveryFresh {
 		reset("insufficient_evidence")
 	} else {
-		// A selected failure record can block progress even in a truncated snapshot.
-		for _, e := range s.Events {
-			if !e.At.Before(q.ActionAt) && !e.At.After(s.CollectedAt) && postActionFailure(v.Rule, e) {
-				reset("recurrence_observed")
-				x := e
-				q.Recurrence = &x
-				break
-			}
+		// A recurrence must be a distinct, strictly post-action record. Reused
+		// opening IDs and records exactly on the action boundary are not proof.
+		used := map[uint64]bool{}
+		for _, evidence := range v.Evidence {
+			if evidence.RecordID != 0 { used[evidence.RecordID] = true }
 		}
-		if q.Status != "recurrence_observed" {
+		boundaryMarker, reusedMarker := false, false
+		for _, e := range s.Events {
+			if !postActionFailure(v.Rule, e) { continue }
+			if e.At.Equal(q.ActionAt) {
+				boundaryMarker = true
+				continue
+			}
+			if !e.At.After(q.ActionAt) { continue }
+			if used[e.RecordID] {
+				reusedMarker = true
+				continue
+			}
+			reset("recurrence_observed")
+			x := e
+			q.Recurrence = &x
+			break
+		}
+		if q.Status != "recurrence_observed" && (boundaryMarker || reusedMarker) {
+			reset("insufficient_evidence")
+		}
+		if q.Status != "recurrence_observed" && !boundaryMarker && !reusedMarker {
 			invalid := s.Truncated || len(s.Events) >= eventLimit
 			for _, e := range s.Events {
 				if e.At.After(s.CollectedAt) {

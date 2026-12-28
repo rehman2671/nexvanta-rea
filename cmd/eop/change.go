@@ -117,6 +117,13 @@ func makeChangeReport(id string, sys *StoredReliability, app *StoredApplication,
 		}
 		return r
 	}
+	if !reliabilityEvidenceValid(s) {
+		r.SystemStatus = "invalid_event_evidence"
+		if r.ApplicationStatus == "eligible_snapshot" {
+			r.ApplicationStatus = "system_snapshot_ineligible"
+		}
+		return r
+	}
 	for _, e := range orderedEvents(s.Events) {
 		if eventKind(e.Provider, e.EventID) == "update_marker" && !e.At.After(t) && !e.At.Before(t.Add(-48*time.Hour)) {
 			r.UpdateMarkers = append(r.UpdateMarkers, e)

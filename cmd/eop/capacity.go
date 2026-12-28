@@ -77,7 +77,7 @@ func capacityForecast(id string, p *StoredPerformance, history []PerformanceSamp
 		return out
 	}
 	out.Source = p.Snapshot.Source
-	if p.Snapshot.CollectedAt.IsZero() || validatePerformance(p.Snapshot, p.Snapshot.CollectedAt) != nil {
+	if !performanceEvidenceValid(p.Snapshot) {
 		out.Status = "invalid_resource_evidence"
 		out.Reason = "invalid retained performance snapshot"
 		return out

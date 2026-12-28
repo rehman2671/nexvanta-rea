@@ -34,11 +34,38 @@ type BootCorrelation struct {
 	Limitation      string                 `json:"limitation"`
 }
 
+func correlationEvidenceValid(events []ReliabilityEvent, collected time.Time) bool {
+	if collected.IsZero() {
+		return false
+	}
+	seen := map[uint64]bool{}
+	for _, e := range events {
+		k := eventKind(e.Provider, e.EventID)
+		if k == "" {
+			continue
+		}
+		if e.RecordID == 0 || e.At.IsZero() || seen[e.RecordID] {
+			return false
+		}
+		seen[e.RecordID] = true
+		// A future boot anchor or update marker invalidates the snapshot. Future
+		// failure markers remain explicitly unassigned rather than being linked.
+		if (k == "boot_marker" || k == "update_marker") && e.At.After(collected) {
+			return false
+		}
+	}
+	return true
+}
+
 // All results are candidate associations, not an authoritative OS boot-session ID.
 // Multiple boot anchors close together are retained as an ambiguous cluster.
 // A marker with multiple plausible anchors is never assigned arbitrarily.
 func correlateBoots(events []ReliabilityEvent, collected, now time.Time, truncated bool) BootCorrelation {
 	c := BootCorrelation{Version: correlationVersion, Status: "no_boot_anchors", Candidates: []BootCandidate{}, Unassigned: []uint64{}, Hypotheses: []DiagnosticHypothesis{}, Limitation: "Time-window associations only; boot identity, log continuity and root cause are not established. Missing records are not evidence of health."}
+	if !correlationEvidenceValid(events, collected) {
+		c.Status = "invalid_event_evidence"
+		return c
+	}
 	ev := append([]ReliabilityEvent(nil), events...)
 	sort.Slice(ev, func(i, j int) bool {
 		if ev[i].At.Equal(ev[j].At) {
@@ -143,6 +170,13 @@ func correlateBoots(events []ReliabilityEvent, collected, now time.Time, truncat
 	}
 	// A candidate warning is deliberately suppressed when the snapshot is stale,
 	// truncated, or any selected restart marker cannot be associated uniquely.
-	c.RepeatedPattern = c.Status == "candidate_associations" && len(c.Unassigned) == 0 && c.Unexpected24h >= 2
+	unresolved := false
+	for _, b := range c.Candidates {
+		if b.Classification == "ambiguous_boot_anchors" || b.Classification == "conflicting_restart_evidence" {
+			unresolved = true
+			break
+		}
+	}
+	c.RepeatedPattern = c.Status == "candidate_associations" && len(c.Unassigned) == 0 && !unresolved && c.Unexpected24h >= 2
 	return c
 }
