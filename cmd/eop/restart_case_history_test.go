@@ -31,6 +31,8 @@ func TestRestartCaseHistory(t *testing.T){
   {"future close",func(v *DiagnosticIncident){x:=now.Add(time.Hour);v.ClosedAt=&x}},
   {"bad revision",func(v *DiagnosticIncident){v.Revision++}},
   {"duplicate event",func(v *DiagnosticIncident){v.Evidence=append(v.Evidence,v.Evidence[0])}},
+  {"missing boot anchor",func(v *DiagnosticIncident){v.Evidence=v.Evidence[:1]}},
+  {"missing failure marker",func(v *DiagnosticIncident){v.Evidence=v.Evidence[1:]}},
   {"bad transition",func(v *DiagnosticIncident){v.Lifecycle[1].Action="close_unverified"}},
  }{t.Run(tc.name,func(t *testing.T){v:=makeCase(a.ID,sourceFixture,now.Add(-time.Hour));tc.change(&v);d.DiagnosticIncidents=[]DiagnosticIncident{v};r:=makeRestartCaseHistory(d,now);if r.Status!="history_incomplete"||r.Rejected!=1||len(r.Cases)!=0{t.Fatal(r)}})}
  stale:=DiagnosticIncident{ID:"00000000-0000-4000-8000-000000000004",DeviceID:device,Rule:"REL-002",Channel:"System",Source:sourceFixture,Status:"open",OpenedAt:a.OpenedAt,EvidenceAt:a.EvidenceAt,Evidence:a.Evidence}
