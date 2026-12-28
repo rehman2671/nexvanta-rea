@@ -29,6 +29,7 @@ type RestartInvestigationReport struct {
  ReviewItems []RestartReviewItem `json:"review_items"`
  Summary RestartExecutiveSummary `json:"executive_summary"`
  Plan RestartInvestigationPlan `json:"investigation_plan"`
+ MaintenanceContext *RestartMaintenanceContext `json:"maintenance_context,omitempty"`
  Limitation string `json:"limitation"`
 }
 type RestartBootDossier struct{
