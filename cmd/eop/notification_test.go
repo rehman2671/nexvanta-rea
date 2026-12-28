@@ -27,16 +27,16 @@ func TestNotificationTransitions(t *testing.T) {
 		t.Fatal("duplicate", e)
 	}
 	high := incidentFixture(current, now.Add(time.Minute), 9700, false)
-	if e := queueIncidentTransition(&n, current, high, now); e != nil || len(n.Notifications) != 2 || n.Notifications[1].Kind != "severity_increased" {
+	if e := queueIncidentTransition(&n, current, high, now.Add(time.Minute)); e != nil || len(n.Notifications) != 2 || n.Notifications[1].Kind != "severity_increased" {
 		t.Fatal(n.Notifications, e)
 	}
 	repeat := incidentFixture(high, now.Add(2*time.Minute), 9800, false)
-	if e := queueIncidentTransition(&n, high, repeat, now); e != nil || len(n.Notifications) != 2 {
+	if e := queueIncidentTransition(&n, high, repeat, now.Add(2*time.Minute)); e != nil || len(n.Notifications) != 2 {
 		t.Fatal("repeat", e)
 	}
 	low := incidentFixture(repeat, now.Add(3*time.Minute), 8500, true)
 	cleared := incidentFixture(low, now.Add(4*time.Minute), 8500, true)
-	if e := queueIncidentTransition(&n, low, cleared, now); e != nil || len(n.Notifications) != 3 || n.Notifications[2].Kind != "warning_cleared" {
+	if e := queueIncidentTransition(&n, low, cleared, now.Add(4*time.Minute)); e != nil || len(n.Notifications) != 3 || n.Notifications[2].Kind != "warning_cleared" {
 		t.Fatal(n.Notifications, e)
 	}
 }
