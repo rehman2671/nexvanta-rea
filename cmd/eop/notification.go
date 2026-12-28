@@ -67,11 +67,18 @@ func queueIncidentTransition(n *State, before, after Device, now time.Time) erro
 }
 
 func appendNotification(n *State, item Notification) error {
+	if !notificationPayloadValid(item) || item.Status != "pending" || item.Attempts != 0 || item.LastResult != "" ||
+		!item.NextAttempt.Equal(item.CreatedAt) || item.DeliveryAudit.Revision != 0 || item.DeliveryAudit.Redrives != 0 || len(item.DeliveryAudit.History) != 0 {
+		return errors.New("invalid new notification")
+	}
 	if len(n.DeliveryArchive.Records)>deliveryaudit.ArchiveLimit {return errors.New("delivery archive exceeds limit")}
 	for _,old:=range n.DeliveryArchive.Records {if old.ID==item.ID{return errors.New("notification identity retained in archive")}}
 	q := append([]Notification(nil), n.Notifications...)
 	for _, old := range q {
 		if old.ID == item.ID {
+			if !sameNotificationEvent(old, item) {
+				return errors.New("notification identity conflict")
+			}
 			return nil
 		}
 	}
@@ -115,6 +122,9 @@ type notificationResult struct {
 }
 
 func sendNotification(ctx context.Context, c *http.Client, target string, n Notification) notificationResult {
+	if !notificationPayloadValid(n) {
+		return notificationResult{label: "invalid_payload"}
+	}
 	// Do not send queue bookkeeping, passwords, raw logs or other device data.
 	payload := struct {
 		ID             string    `json:"notification_id"`
@@ -205,6 +215,10 @@ func deliverOne(ctx context.Context, s *store, c *http.Client, target string, no
 	if selected == nil {
 		s.mu.Unlock()
 		return false, nil
+	}
+	if !notificationPayloadValid(*selected) {
+		s.mu.Unlock()
+		return false, errors.New("invalid notification payload; worker stopped")
 	}
 
 	// Persist a single channel-wide lease before network I/O. A second worker

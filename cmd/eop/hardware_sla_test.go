@@ -47,7 +47,7 @@ func TestHardwareSLAQueueDurableDedup(t *testing.T){
  for i:=range s.Notifications{s.Notifications[i]=Notification{ID:uuid(),Status:"pending"}}
  next,count,blocked=queueHardwareSLA(s,now)
  if !blocked||count!=0||len(next.Devices[id].MaintenanceTasks[0].HardwareSLAEvents)!=0{t.Fatal(count,blocked)}
- item:=Notification{ID:task+":hardware_ack_overdue",IncidentID:task,DeviceID:id,Rule:"HW-THERMAL",Kind:"hardware_ack_overdue",Source:"synthetic",Severity:"warning",HardwareSLADueAt:&now}
+ item:=Notification{ID:task+":hardware_ack_overdue",IncidentID:task,DeviceID:id,Rule:"HW-THERMAL",Kind:"hardware_ack_overdue",Source:"synthetic",Severity:"warning",HardwareSLADueAt:&now,EvidenceAt:n,CreatedAt:now,Status:"pending",NextAttempt:now}
  receiver:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){var body map[string]any;if json.NewDecoder(r.Body).Decode(&body)!=nil||body["scope"]!="hardware_sla"||body["due_at"]==nil||r.Header.Get("Idempotency-Key")!=item.ID{t.Error(body)};w.WriteHeader(204)}));defer receiver.Close()
  c,e:=notificationClient(receiver.URL+"/notifications");if e!=nil{t.Fatal(e)}
  if x:=sendNotification(context.Background(),c,receiver.URL+"/notifications",item);!x.accepted{t.Fatal(x)}
