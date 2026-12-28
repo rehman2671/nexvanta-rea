@@ -23,11 +23,12 @@ func TestRestartActiveRecoveryIntegration(t *testing.T){
  u:=makeUnifiedDiagnostics(Device{ID:id,DiagnosticIncidents:[]DiagnosticIncident{v}},n)
  r:=u.RestartInvestigation
  if r==nil||len(r.Progress.Items)!=1{t.Fatal(r)}
+ if r.CaseMatches.Status!="no_recurrence_review"||r.CaseMatches.Total!=0{t.Fatal(r.CaseMatches)}
  a:=r.Progress.Items[0].Recovery
  if a.Status!="selected_failure_observed"||a.RecurrenceRecord!=99||a.Verified{t.Fatal(a)}
  decision:=r.Progress.Items[0].Decision
  if decision.Code!="review_subsequent_failure"||decision.ActionRevision!=3||decision.RecurrenceRecord!=99{t.Fatal(decision)}
  raw,err:=json.Marshal(r);if err!=nil||!bytes.Contains(raw,[]byte("active_recovery"))||!bytes.Contains(raw,[]byte("recovery_decision"))||bytes.Contains(raw,[]byte("private recovery note")){t.Fatal(err,string(raw))}
  var html bytes.Buffer
- if err:=unifiedDiagnosticTemplate.Execute(&html,u);err!=nil||!strings.Contains(html.String(),"Active recovery:")||!strings.Contains(html.String(),"selected_failure_observed")||!strings.Contains(html.String(),"Recovery decision support:")||!strings.Contains(html.String(),"review_subsequent_failure")||strings.Contains(html.String(),"private recovery note"){t.Fatal(err,html.String())}
+ if err:=unifiedDiagnosticTemplate.Execute(&html,u);err!=nil||!strings.Contains(html.String(),"Active recovery:")||!strings.Contains(html.String(),"selected_failure_observed")||!strings.Contains(html.String(),"Recovery decision support:")||!strings.Contains(html.String(),"review_subsequent_failure")||!strings.Contains(html.String(),"Historical same-code case matches")||strings.Contains(html.String(),"private recovery note"){t.Fatal(err,html.String())}
 }
