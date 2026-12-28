@@ -61,14 +61,15 @@ func restartCaseFromIncident(device string,v DiagnosticIncident,now time.Time)(R
   if entry.Action=="record_action"{last=entry}
  }
  if replay.Status!="closed_unverified"||replay.ClosedAt==nil||!replay.ClosedAt.Equal(*v.ClosedAt)||last.Revision==0||last.Revision!=replay.Revision{return row,false}
- records:=map[uint64]bool{};codes:=map[uint32]bool{}
+ records:=map[uint64]bool{};codes:=map[uint32]bool{};bootAnchors,failureMarkers:=0,0
  for _,e:=range v.Evidence {
   if e.RecordID==0||records[e.RecordID]||e.At.IsZero()||e.At.After(v.EvidenceAt){return row,false}
   kind:=eventKind(e.Provider,e.EventID)
-  switch kind{case "boot_marker","unclean_marker","unclean_shutdown_marker","bugcheck_marker":default:return row,false}
+  switch kind{case "boot_marker":bootAnchors++;case "unclean_marker","unclean_shutdown_marker","bugcheck_marker":failureMarkers++;default:return row,false}
   records[e.RecordID]=true
   if (kind=="unclean_marker"||kind=="bugcheck_marker")&&e.Bugcheck!=nil&&*e.Bugcheck!=0{codes[*e.Bugcheck]=true}
  }
+ if bootAnchors==0||failureMarkers==0{return row,false}
  row=RestartCase{IncidentID:v.ID,Source:v.Source,OpenedAt:v.OpenedAt,ClosedAt:*v.ClosedAt,EvidenceAt:v.EvidenceAt,OpeningRecords:[]uint64{},Codes:[]uint32{},ActionRevision:last.Revision,ActionAt:last.At}
  for id:=range records{row.OpeningRecords=append(row.OpeningRecords,id)}
  for code:=range codes{row.Codes=append(row.Codes,code)}
