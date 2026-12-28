@@ -58,6 +58,7 @@ func observeRecovery(v DiagnosticIncident, d Device, now time.Time) DiagnosticIn
 	}
 	reset := func(status string) {
 		q.Status = status
+		q.Recurrence = nil
 		q.FirstAt = time.Time{}
 		q.LastAt = time.Time{}
 		q.FirstReceived = time.Time{}
@@ -65,19 +66,42 @@ func observeRecovery(v DiagnosticIncident, d Device, now time.Time) DiagnosticIn
 	}
 	prevReceived := q.LastReceived
 	q.LastReceived = received
-	if d.Disabled || s.Source != v.Source || !s.CollectedAt.After(q.ActionAt) || !received.After(q.ActionAt) || received.After(now) || s.CollectedAt.After(received) || received.Sub(s.CollectedAt) > recoveryFresh || now.Sub(received) > recoveryFresh {
+	validSnapshot := false
+	if v.Rule == "REL-002" {
+		validSnapshot = reliabilityEvidenceValid(s)
+	} else if v.Rule == "REL-003" {
+		validSnapshot = applicationEvidenceValid(ApplicationSnapshot(s))
+	}
+	if d.Disabled || !validSnapshot || s.Source != v.Source || !s.CollectedAt.After(q.ActionAt) || !received.After(q.ActionAt) || received.After(now) || s.CollectedAt.After(received) || received.Sub(s.CollectedAt) > recoveryFresh || now.Sub(received) > recoveryFresh {
 		reset("insufficient_evidence")
 	} else {
-		// A selected failure record can block progress even in a truncated snapshot.
-		for _, e := range s.Events {
-			if !e.At.Before(q.ActionAt) && !e.At.After(s.CollectedAt) && postActionFailure(v.Rule, e) {
-				reset("recurrence_observed")
-				x := e
-				q.Recurrence = &x
-				break
-			}
+		// A recurrence must be a distinct, strictly post-action record. Reused
+		// opening IDs and records exactly on the action boundary are not proof.
+		used := map[uint64]bool{}
+		for _, id := range v.Evidence {
+			if id != 0 { used[id] = true }
 		}
-		if q.Status != "recurrence_observed" {
+		boundaryMarker, reusedMarker := false, false
+		for _, e := range s.Events {
+			if !postActionFailure(v.Rule, e) { continue }
+			if e.At.Equal(q.ActionAt) {
+				boundaryMarker = true
+				continue
+			}
+			if !e.At.After(q.ActionAt) { continue }
+			if used[e.RecordID] {
+				reusedMarker = true
+				continue
+			}
+			reset("recurrence_observed")
+			x := e
+			q.Recurrence = &x
+			break
+		}
+		if q.Status != "recurrence_observed" && (boundaryMarker || reusedMarker) {
+			reset("insufficient_evidence")
+		}
+		if q.Status != "recurrence_observed" && q.Status != "insufficient_evidence" {
 			invalid := s.Truncated || len(s.Events) >= eventLimit
 			for _, e := range s.Events {
 				if e.At.After(s.CollectedAt) {
