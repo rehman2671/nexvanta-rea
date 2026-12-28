@@ -159,7 +159,7 @@ func makePerformanceReport(id string, p *StoredPerformance, r *StoredReliability
 		return out
 	}
 	out.Status = "available"
-	if r == nil || r.Snapshot.DeviceID != id || r.Snapshot.Truncated || r.Snapshot.CollectedAt.After(now) || now.Sub(r.Snapshot.CollectedAt) > 15*time.Minute {
+	if r == nil || r.Snapshot.DeviceID != id || r.Snapshot.Truncated || !reliabilityEvidenceValid(r.Snapshot) || r.Snapshot.Source != s.Source || r.Snapshot.CollectedAt.After(now) || now.Sub(r.Snapshot.CollectedAt) > 15*time.Minute {
 		return out
 	}
 	if (s.Source == sourceFixture) != (r.Snapshot.Source == sourceFixture) {
