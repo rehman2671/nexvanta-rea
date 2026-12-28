@@ -40,7 +40,7 @@ func notificationRecoveryCode(n Notification, row NotificationOperationsRow, r *
 	if n.CreatedAt.IsZero() || n.CreatedAt.After(r.AsOf) {
 		return "state_review"
 	}
-	outcome := retainedDeliveryOutcome(n, r.AsOf, DiagnosticDeliveryTrace{})
+	outcome := notificationRetainedOutcome(n, r.AsOf)
 	if outcome.Status == "delivery_state_unverified" {
 		return "state_review"
 	}
