@@ -44,11 +44,22 @@ func TestPostgresV2PeerCorrelation(t *testing.T){
  read("manager",anchor,"security","synthetic",cve,counts{Registered:2,Disabled:1,Unavailable:1,Historical:1,Actions:1,Persisted:1,Absent:1})
  read("technician",anchor,"security","native",cve,counts{Registered:2,Disabled:1,Unavailable:1})
  read("manager",histID,"security","synthetic",cve,counts{Registered:2,Unavailable:2})
+ as("manager",func(){
+  v,e:=readV2IssueAssistantSnapshot(ctx,tx,histID,"security","synthetic",cve)
+  if e!=nil || v.TargetState!="device_disabled" || v.RootCause!="unknown" || v.HistoricalActions!=1 || v.PersistenceObservations!=1 || v.UnverifiedAbsenceObservations!=1 || v.Peers==nil || v.Peers.Registered!=2 || v.Peers.Unavailable!=2{t.Fatal("disabled historical assistant",v,e)}
+  v,e=readV2IssueAssistantSnapshot(ctx,tx,anchor,"security","synthetic",cve)
+  if e!=nil || v.TargetState!="no_retained_incident" || v.Peers==nil || v.Peers.Persisted!=1 || v.Peers.Absent!=1 || v.Peers.Historical!=1{t.Fatal("peer knowledge assistant",v,e)}
+  if _,e=readV2IssueAssistantSnapshot(ctx,tx,liveID,"security","synthetic",cve);e==nil{t.Fatal("foreign tenant assistant allowed")}
+ })
  none(liveID,"security","synthetic",cve);none(anchor,"security","synthetic","invalid");none(anchor,"reliability","synthetic",cve)
  // Actual prior qualifying security report, refresh timestamp for fixture.
  bind(liveTenant);anchor=add(liveTenant,true);_ = add(liveTenant,false);_ = add(liveTenant,true)
  exec("UPDATE nexvanta.security_report SET evaluated_at=clock_timestamp() WHERE tenant_id=$1 AND device_id=$2",liveTenant,liveID)
  read("manager",anchor,"security","synthetic",cve,counts{Registered:3,Disabled:1,Positive:1,Unavailable:1,Historical:1})
+ as("technician",func(){
+  v,e:=readV2IssueAssistantSnapshot(ctx,tx,liveID,"security","synthetic",cve)
+  if e!=nil || v.TargetState!="evaluated_recently" || v.CurrentObservation!="potential_match_at_evaluation" || v.RootCause!="unknown"{t.Fatal("current target assistant",v,e)}
+ })
  exec("UPDATE nexvanta.security_report SET evaluated_at=clock_timestamp()-interval '61 seconds' WHERE tenant_id=$1 AND device_id=$2",liveTenant,liveID)
  read("manager",anchor,"security","synthetic",cve,counts{Registered:3,Disabled:1,Unavailable:2,Historical:1})
  exec("UPDATE nexvanta.security_report SET evaluated_at=clock_timestamp() WHERE tenant_id=$1 AND device_id=$2",liveTenant,liveID)
@@ -72,6 +83,10 @@ func TestPostgresV2PeerCorrelation(t *testing.T){
  as("manager",func(){
   var status string;var lower int;var withheld bool
   if e:=tx.QueryRowContext(ctx,"SELECT status,registered_lower_bound,registered_peers IS NULL AND positive_peers IS NULL AND historical_incident_peers IS NULL AND unavailable_peers IS NULL FROM nexvanta.review_peer_issues($1,'reliability','synthetic','EW-RESTART')",anchor).Scan(&status,&lower,&withheld);e!=nil || status!="scan_limit_exceeded" || lower!=257 || !withheld{t.Fatal("overflow",status,lower,withheld,e)}
+ })
+ as("manager",func(){
+  v,e:=readV2IssueAssistantSnapshot(ctx,tx,anchor,"reliability","synthetic","EW-RESTART")
+  if e!=nil || v.Peers!=nil || v.PeerStatus!="scan_limit_exceeded" || v.PeerLowerBound!=257{t.Fatal("assistant partial context",v,e)}
  })
  exec("UPDATE nexvanta.tenant_principal SET enabled=false WHERE role_name='nx_test_manager'")
  none(anchor,"reliability","synthetic","EW-RESTART")

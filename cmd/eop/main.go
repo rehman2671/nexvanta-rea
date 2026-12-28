@@ -1057,6 +1057,9 @@ func main() {
 	case "v2-advisory-review":
 		if len(args)!=5 {log.Fatal("v2-advisory-review TENANT DEVICE native|synthetic BUNDLE_JSON")}
 		must(advisoryV2Lab(args[1],args[2],args[3],args[4]))
+	case "v2-issue-assistant":
+		if len(args)!=5 {log.Fatal("v2-issue-assistant DEVICE reliability|security native|synthetic ISSUE")}
+		must(issueAssistantV2Lab(args[1],args[2],args[3],args[4]))
 	case "v2-diagnostics":
 		if len(args)!=4 {log.Fatal("v2-diagnostics TENANT DEVICE native|synthetic")}
 		must(diagnosticsV2Lab(args[1],args[2],args[3]))
