@@ -110,7 +110,7 @@ func observeRecovery(v DiagnosticIncident, d Device, now time.Time) DiagnosticIn
 		if q.Status != "recurrence_observed" && (boundaryMarker || reusedMarker) {
 			reset("insufficient_evidence")
 		}
-		if q.Status != "recurrence_observed" && q.Status != "insufficient_evidence" {
+		if q.Status != "recurrence_observed" && !boundaryMarker && !reusedMarker {
 			invalid := s.Truncated || len(s.Events) >= eventLimit
 			for _, e := range s.Events {
 				if e.At.After(s.CollectedAt) {
