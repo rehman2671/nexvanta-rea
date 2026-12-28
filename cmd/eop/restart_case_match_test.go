@@ -92,6 +92,11 @@ func TestRestartCaseMatchFailsClosedOnInvalidCurrentEvidence(t *testing.T) {
 			}
 		})
 	}
+	wrongHistory := history
+	wrongHistory.DeviceID = uuid()
+	if out := matchRestartCasesWithHistory(d, r, now, wrongHistory); out.Status != "history_unavailable" || len(out.Items) != 0 {
+		t.Fatal("cross-device history accepted", out)
+	}
 }
 
 func TestRestartCaseMatchHistoryLimitsAndOutcomes(t *testing.T) {
