@@ -21,6 +21,7 @@ func restartResolutionReview(v DiagnosticIncident, row RestartCase) RestartResol
  stamp:=q.LastReceived
  switch q.Status {
  case "recurrence_observed":
+  if q.Samples!=0||!q.FirstAt.IsZero()||!q.LastAt.IsZero()||!q.FirstReceived.IsZero(){return r}
   e:=q.Recurrence
   if e==nil||e.RecordID==0||!e.At.After(row.ActionAt)||e.At.After(stamp){return r}
   for _,id:=range row.OpeningRecords{if id==e.RecordID{return r}}
