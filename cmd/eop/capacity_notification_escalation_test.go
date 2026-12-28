@@ -3,6 +3,8 @@ package main
 import (
  "fmt"
  "testing"
+
+ "eop.local/s1lab/internal/deliveryaudit"
  "time"
 )
 
@@ -29,9 +31,12 @@ func TestCapacityNotificationEscalationRetention(t *testing.T) {
   if high.CapacityIncident==nil||high.CapacityIncident.Severity!="high"||len(state.Notifications)!=want{t.Fatal(high.CapacityIncident,state.Notifications)}
   // Evict the delivered escalation (or high opening) using the real bounded queue.
   state.Notifications[want-1].Status="delivered"
-  state.Notifications[want-1].Attempts=1
   state.Notifications[want-1].LastResult="http_204"
   state.Notifications[want-1].NextAttempt=time.Time{}
+  audit,err:=deliveryaudit.RecordAttempt(state.Notifications[want-1].DeliveryAudit,state.Notifications[want-1].Attempts,"delivered","http_204",n.Add(time.Minute))
+  if err!=nil{t.Fatal(err)}
+  state.Notifications[want-1].DeliveryAudit=audit
+  state.Notifications[want-1].Attempts=1
   removed:=state.Notifications[want-1].ID
   for len(state.Notifications)<notificationLimit{state.Notifications=append(state.Notifications,Notification{ID:fmt.Sprintf("filler-%d",len(state.Notifications)),Status:"pending"})}
   if err:=appendNotification(&state,payloadCapacityNotice("00000000-0000-4000-8000-000000000003","opened",n));err!=nil{t.Fatal(err)}
