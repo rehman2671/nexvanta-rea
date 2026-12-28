@@ -826,6 +826,8 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/fleet-proactive-report", a.fleetProactivePage)
 	m.HandleFunc("GET /lab/early-warnings/{id}", a.getEarlyWarnings)
 	m.HandleFunc("GET /lab/early-warnings-report/{id}", a.earlyWarningPage)
+	m.HandleFunc("GET /lab/restart-case-history/{id}", a.getRestartCaseHistory)
+	m.HandleFunc("GET /lab/restart-case-history-report/{id}", a.restartCaseHistoryPage)
 	m.HandleFunc("GET /lab/unified-diagnostics-report/{id}", a.unifiedDiagnosticsPage)
 	m.HandleFunc("GET /lab/assets", func(w http.ResponseWriter, r *http.Request) {
 		if a.admin(w, r) {
