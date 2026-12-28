@@ -125,17 +125,14 @@ func matchRestartCasesWithHistory(d Device, r *RestartInvestigationReport, now t
 			return false
 		}
 		recordOwner[id] = g.code
-		if g.records[id] {
-			return false
-		}
 		kind := eventKind(e.Provider, e.EventID)
 		if signature {
-			if (kind != "unclean_marker" && kind != "bugcheck_marker") || e.Bugcheck == nil || *e.Bugcheck != g.code {
+			if g.boots[id] || (kind != "unclean_marker" && kind != "bugcheck_marker") || e.Bugcheck == nil || *e.Bugcheck != g.code {
 				return false
 			}
 			g.signatures[id] = true
 		} else {
-			if kind != "boot_marker" || !e.At.Equal(expectedAt) {
+			if g.signatures[id] || kind != "boot_marker" || !e.At.Equal(expectedAt) {
 				return false
 			}
 			g.boots[id] = true
@@ -159,17 +156,25 @@ func matchRestartCasesWithHistory(d Device, r *RestartInvestigationReport, now t
 			g = &restartCaseMatchGroup{code: interval.Code, boots: map[uint64]bool{}, signatures: map[uint64]bool{}, records: map[uint64]bool{}}
 			groups[interval.Code] = g
 		}
-		if !addRecord(g, interval.EarlierRecord, false, interval.EarlierAt) ||
-			!addRecord(g, interval.LaterRecord, false, interval.LaterAt) {
+		seenInterval := map[uint64]bool{}
+		addIntervalRecord := func(id uint64, signature bool, expectedAt time.Time) bool {
+			if seenInterval[id] {
+				return false
+			}
+			seenInterval[id] = true
+			return addRecord(g, id, signature, expectedAt)
+		}
+		if !addIntervalRecord(interval.EarlierRecord, false, interval.EarlierAt) ||
+			!addIntervalRecord(interval.LaterRecord, false, interval.LaterAt) {
 			return out
 		}
 		for _, id := range interval.EarlierSignatureRecords {
-			if !addRecord(g, id, true, time.Time{}) {
+			if !addIntervalRecord(id, true, time.Time{}) {
 				return out
 			}
 		}
 		for _, id := range interval.LaterSignatureRecords {
-			if !addRecord(g, id, true, time.Time{}) {
+			if !addIntervalRecord(id, true, time.Time{}) {
 				return out
 			}
 		}
