@@ -39,7 +39,7 @@ func historicalCase(source string, closed time.Time, opening []uint64, recurrenc
 func TestRestartCaseMatchExactHistoricalEvidence(t *testing.T) {
 	d, r, now := caseMatchFixture(t)
 	closed := now.Add(-3 * time.Hour)
-	history := RestartCaseHistory{DeviceID: d.ID, Status: "retained_closed_cases", Cases: []RestartCase{
+	history := RestartCaseHistory{DeviceID: d.ID, AsOf: now, Status: "retained_closed_cases", Cases: []RestartCase{
 		historicalCase(sourceFixture, closed, []uint64{50, 51}, 55, 159, "selected_failure_observed"),
 	}}
 	out := matchRestartCasesWithHistory(d, r, now, history)
@@ -63,7 +63,7 @@ func TestRestartCaseMatchRejectsOverlapWrongSourceAndFutureCase(t *testing.T) {
 		historicalCase(sourceFixture, earliest.Add(time.Minute), []uint64{50, 51}, 57, 159, "selected_failure_observed"),
 		historicalCase(sourceFixture, now.Add(-3*time.Hour), []uint64{50, 51}, 2, 159, "selected_failure_observed"),
 	}
-	out := matchRestartCasesWithHistory(d, r, now, RestartCaseHistory{DeviceID: d.ID, Status: "retained_closed_cases", Cases: cases})
+	out := matchRestartCasesWithHistory(d, r, now, RestartCaseHistory{DeviceID: d.ID, AsOf: now, Status: "retained_closed_cases", Cases: cases})
 	if out.Status != "no_matching_cases" || len(out.Items) != 1 || out.Items[0].MatchingCases != 0 {
 		t.Fatal(out)
 	}
@@ -71,7 +71,7 @@ func TestRestartCaseMatchRejectsOverlapWrongSourceAndFutureCase(t *testing.T) {
 
 func TestRestartCaseMatchFailsClosedOnInvalidCurrentEvidence(t *testing.T) {
 	d, r, now := caseMatchFixture(t)
-	history := RestartCaseHistory{DeviceID: d.ID, Status: "retained_closed_cases", Cases: []RestartCase{
+	history := RestartCaseHistory{DeviceID: d.ID, AsOf: now, Status: "retained_closed_cases", Cases: []RestartCase{
 		historicalCase(sourceFixture, now.Add(-3*time.Hour), []uint64{50, 51}, 55, 159, "selected_failure_observed"),
 	}}
 	for _, tc := range []struct {
@@ -108,7 +108,7 @@ func TestRestartCaseMatchHistoryLimitsAndOutcomes(t *testing.T) {
 		if i%3 == 1 { status = "quiet_window_stale_at_closure" }
 		cases[i] = historicalCase(sourceFixture, now.Add(-3*time.Hour-time.Duration(i)*time.Minute), []uint64{uint64(100+i*2), uint64(101+i*2)}, uint64(200+i), 159, status)
 	}
-	out := matchRestartCasesWithHistory(d, r, now, RestartCaseHistory{DeviceID: d.ID, Status: "retained_closed_cases", Cases: cases})
+	out := matchRestartCasesWithHistory(d, r, now, RestartCaseHistory{DeviceID: d.ID, AsOf: now, Status: "retained_closed_cases", Cases: cases})
 	if out.Status != "historical_matches_for_review" || len(out.Items) != 1 ||
 		out.Items[0].MatchingCases != 12 || len(out.Items[0].Cases) != restartCaseMatchLimit ||
 		out.Items[0].Outcomes.QuietUnverified != 4 || out.Items[0].Outcomes.QuietStale != 4 ||
@@ -133,7 +133,7 @@ func TestRestartCaseMatchAllowsSharedAdjacentEvidence(t *testing.T) {
 		GapSeconds: int64(thirdAt.Sub(secondAt) / time.Second), Code: code,
 		EarlierSignatureRecords: []uint64{4}, LaterSignatureRecords: []uint64{6},
 	})
-	history := RestartCaseHistory{DeviceID: d.ID, Status: "retained_closed_cases", Cases: []RestartCase{
+	history := RestartCaseHistory{DeviceID: d.ID, AsOf: now, Status: "retained_closed_cases", Cases: []RestartCase{
 		historicalCase(sourceFixture, now.Add(-3*time.Hour), []uint64{50, 51}, 55, 159, "not_established"),
 	}}
 	out := matchRestartCasesWithHistory(d, r, now, history)
