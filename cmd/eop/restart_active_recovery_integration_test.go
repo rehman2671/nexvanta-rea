@@ -23,7 +23,7 @@ func TestRestartActiveRecoveryIntegration(t *testing.T){
  u:=makeUnifiedDiagnostics(Device{ID:id,DiagnosticIncidents:[]DiagnosticIncident{v}},n)
  r:=u.RestartInvestigation
  if r==nil||len(r.Progress.Items)!=1{t.Fatal(r)}
- if r.CaseMatches.Status!="no_recurrence_review"||r.CaseMatches.Total!=0{t.Fatal(r.CaseMatches)}
+ if r.CaseMatches.Status!="current_evidence_unavailable"||r.CaseMatches.Total!=0{t.Fatal(r.CaseMatches)}
  a:=r.Progress.Items[0].Recovery
  if a.Status!="selected_failure_observed"||a.RecurrenceRecord!=99||a.Verified{t.Fatal(a)}
  decision:=r.Progress.Items[0].Decision
