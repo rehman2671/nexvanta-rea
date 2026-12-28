@@ -60,7 +60,7 @@ func restartCaseFromIncident(device string,v DiagnosticIncident,now time.Time)(R
   if status!=200{return row,false};replay=next
   if entry.Action=="record_action"{last=entry}
  }
- if replay.Status!="closed_unverified"||replay.ClosedAt==nil||!replay.ClosedAt.Equal(*v.ClosedAt)||last.Revision==0||last.Revision!=replay.Revision{return row,false}
+ if replay.Status!="closed_unverified"||replay.ClosedAt==nil||!replay.ClosedAt.Equal(*v.ClosedAt)||last.Revision==0||last.Revision+1!=replay.Revision{return row,false}
  records:=map[uint64]bool{};codes:=map[uint32]bool{};bootAnchors,failureMarkers:=0,0
  for _,e:=range v.Evidence {
   if e.RecordID==0||records[e.RecordID]||e.At.IsZero()||e.At.After(v.EvidenceAt){return row,false}
