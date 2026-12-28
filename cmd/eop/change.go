@@ -90,7 +90,14 @@ func makeChangeReport(id string, sys *StoredReliability, app *StoredApplication,
 		r.ApplicationSource = app.Snapshot.Source
 		t := app.Snapshot.CollectedAt
 		r.ApplicationCollectedAt = &t
-		r.ApplicationStatus = changeQuality(t, now, app.Snapshot.Truncated)
+		switch {
+		case app.Snapshot.DeviceID != id:
+			r.ApplicationStatus = "identity_mismatch"
+		case !applicationEvidenceValid(app.Snapshot):
+			r.ApplicationStatus = "invalid_event_evidence"
+		default:
+			r.ApplicationStatus = changeQuality(t, now, app.Snapshot.Truncated)
+		}
 	}
 	if sys == nil {
 		if r.ApplicationStatus == "eligible_snapshot" {
