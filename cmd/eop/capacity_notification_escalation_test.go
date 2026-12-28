@@ -39,7 +39,7 @@ func TestCapacityNotificationEscalationRetention(t *testing.T) {
   state.Notifications[want-1].Attempts=1
   removed:=state.Notifications[want-1].ID
   for len(state.Notifications)<notificationLimit{state.Notifications=append(state.Notifications,Notification{ID:fmt.Sprintf("filler-%d",len(state.Notifications)),Status:"pending"})}
-  if err:=appendNotification(&state,payloadCapacityNotice("00000000-0000-4000-8000-000000000003","opened",n));err!=nil{t.Fatal(err)}
+  if err:=appendNotification(&state,payloadCapacityNotice("00000000-0000-4000-8000-000000000003","opened",n.Add(2*time.Minute)));err!=nil{t.Fatal(err)}
   for _,item:=range state.Notifications{if item.ID==removed{t.Fatal("not pruned")}}
   lower:=update(high,n.Add(2*time.Minute),8800,true)
   if lower.CapacityIncident==nil||lower.CapacityIncident.LastStatus!="projected_threshold"||lower.CapacityIncident.LastUsageBP!=8800{t.Fatal(lower.CapacityIncident)}
