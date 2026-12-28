@@ -96,7 +96,7 @@ func matchRestartCasesWithHistory(d Device, r *RestartInvestigationReport, now t
 		now.Sub(snapshot.CollectedAt) > 15*time.Minute || len(snapshot.Events) > eventLimit {
 		return out
 	}
-	if history.DeviceID != d.ID {
+	if history.DeviceID != d.ID || history.AsOf.IsZero() || !history.AsOf.Equal(now) {
 		out.Status = "history_unavailable"
 		return out
 	}
