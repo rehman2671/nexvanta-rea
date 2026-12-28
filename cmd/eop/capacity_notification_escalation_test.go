@@ -2,6 +2,7 @@ package main
 
 import (
  "fmt"
+ "reflect"
  "testing"
 
  "eop.local/s1lab/internal/deliveryaudit"
@@ -46,8 +47,9 @@ func TestCapacityNotificationEscalationRetention(t *testing.T) {
   enqueue(high,lower,n.Add(2*time.Minute))
   again:=update(lower,n.Add(3*time.Minute),9700,false)
   if again.CapacityIncident==nil||again.CapacityIncident.ID!=high.CapacityIncident.ID{t.Fatal(again.CapacityIncident)}
-  // With a full pending queue, a duplicate escalation would fail this transition.
-  enqueue(lower,again,n.Add(3*time.Minute))
+  // A full queue or an archived notification identity must reject the new transition.
+  before:=append([]Notification(nil),state.Notifications...)
+  if err:=queueIncidentTransition(&state,lower,again,n.Add(3*time.Minute));err==nil||!reflect.DeepEqual(before,state.Notifications){t.Fatal("unsafe escalation was accepted or queue mutated",err)}
   if lower.CapacityIncident.Severity!="high"||again.CapacityIncident.Severity!="high"||len(state.Notifications)!=notificationLimit{t.Fatal(lower.CapacityIncident,again.CapacityIncident)}
   for _,item:=range state.Notifications{if item.ID==removed{t.Fatal("notification recreated")}}
  })}
