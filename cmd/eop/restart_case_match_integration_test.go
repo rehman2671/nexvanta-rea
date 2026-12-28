@@ -24,7 +24,7 @@ func TestRestartCaseMatchIntegration(t *testing.T){
  if r==nil||r.CaseMatches.Status!="historical_matches_for_review"||len(r.CaseMatches.Items)!=1||r.CaseMatches.Items[0].MatchingCases!=1||r.CaseMatches.Items[0].Cases[0].IncidentID!=v.ID{t.Fatal(r)}
  raw,err:=json.Marshal(r);if err!=nil||!bytes.Contains(raw,[]byte("historical_case_matches"))||bytes.Contains(raw,[]byte("private operator note")){t.Fatal(err,string(raw))}
  var html bytes.Buffer
- if err:=unifiedDiagnosticTemplate.Execute(&html,u);err!=nil||!strings.Contains(html.String(),"Historical restart case matches")||!strings.Contains(html.String(),v.ID){t.Fatal(err,html.String())}
+ if err:=unifiedDiagnosticTemplate.Execute(&html,u);err!=nil||!strings.Contains(html.String(),"Historical same-code case matches")||!strings.Contains(html.String(),v.ID){t.Fatal(err,html.String())}
  d.Reliability.Snapshot.Truncated=true;r=makeUnifiedDiagnostics(d,n).RestartInvestigation
  if r==nil||r.CaseMatches.Status!="current_evidence_unavailable"||len(r.CaseMatches.Items)!=0{t.Fatal(r)}
 }
