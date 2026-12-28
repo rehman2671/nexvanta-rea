@@ -50,7 +50,7 @@ func TestCapacityNotificationEscalationRetention(t *testing.T) {
   // A full queue or an archived notification identity must reject the new transition.
   before:=append([]Notification(nil),state.Notifications...)
   if err:=queueIncidentTransition(&state,lower,again,n.Add(3*time.Minute));err==nil||!reflect.DeepEqual(before,state.Notifications){t.Fatal("unsafe escalation was accepted or queue mutated",err)}
-  if lower.CapacityIncident.Severity!="high"||again.CapacityIncident.Severity!="high"||len(state.Notifications)!=notificationLimit{t.Fatal(lower.CapacityIncident,again.CapacityIncident)}
+  if lower.CapacityIncident.Severity!="warning"||again.CapacityIncident.Severity!="high"||len(state.Notifications)!=notificationLimit{t.Fatal(lower.CapacityIncident,again.CapacityIncident)}
   for _,item:=range state.Notifications{if item.ID==removed{t.Fatal("notification recreated")}}
  })}
 }
