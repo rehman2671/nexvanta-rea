@@ -113,7 +113,7 @@ func validNotificationComponent(s string) bool {
 
 func caseNotificationSource(s string) bool {
 	_, ok := diagnosticsession.Question(s)
-	return ok
+	return ok && s != "all"
 }
 
 func isHardwareSLARule(kind string) bool {
