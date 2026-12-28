@@ -46,18 +46,40 @@ func validateNotificationDeliveryQueue(q []Notification) error {
 type retainedNotificationOutcome struct { Status, ResultClass string }
 
 func notificationRetainedOutcome(n Notification, now time.Time) retainedNotificationOutcome {
-	if n.CreatedAt.IsZero() || n.CreatedAt.After(now) { return retainedNotificationOutcome{Status: "delivery_state_unverified"} }
+	if n.CreatedAt.IsZero() || n.CreatedAt.After(now) || n.NextAttempt.Before(n.CreatedAt) {
+		return retainedNotificationOutcome{Status: "delivery_state_unverified"}
+	}
 	class := notificationResultClass(n.LastResult)
 	switch n.Status {
 	case "pending":
-		if n.NextAttempt.IsZero() || n.Attempts < 0 || n.Attempts >= notificationAttempts { return retainedNotificationOutcome{Status: "delivery_state_unverified"} }
-		if n.NextAttempt.After(now) { return retainedNotificationOutcome{Status: "waiting_retry", ResultClass: class} }
+		if n.NextAttempt.IsZero() || n.Attempts < 0 || n.Attempts >= notificationAttempts {
+			return retainedNotificationOutcome{Status: "delivery_state_unverified", ResultClass: class}
+		}
+		if n.Attempts == 0 && n.LastResult != "" {
+			return retainedNotificationOutcome{Status: "delivery_state_unverified", ResultClass: class}
+		}
+		if n.Attempts > 0 && class != "retryable_http" && class != "transport_error" && class != "local_error" {
+			return retainedNotificationOutcome{Status: "delivery_state_unverified", ResultClass: class}
+		}
+		if n.NextAttempt.After(now) {
+			return retainedNotificationOutcome{Status: "waiting_retry", ResultClass: class}
+		}
 		return retainedNotificationOutcome{Status: "ready_to_process", ResultClass: class}
 	case "delivered":
-		if !n.NextAttempt.IsZero() || n.Attempts < 1 || class != "receiver_accepted" { return retainedNotificationOutcome{Status: "delivery_state_unverified", ResultClass: class} }
+		if !n.NextAttempt.IsZero() || n.Attempts < 1 || class != "receiver_accepted" {
+			return retainedNotificationOutcome{Status: "delivery_state_unverified", ResultClass: class}
+		}
 		return retainedNotificationOutcome{Status: "delivered", ResultClass: class}
 	case "failed":
-		if !n.NextAttempt.IsZero() || n.Attempts < 1 || (class != "retryable_http" && class != "nonretryable_http" && class != "transport_error" && class != "local_error") { return retainedNotificationOutcome{Status: "delivery_state_unverified", ResultClass: class} }
+		if !n.NextAttempt.IsZero() || n.Attempts < 1 {
+			return retainedNotificationOutcome{Status: "delivery_state_unverified", ResultClass: class}
+		}
+		if (class == "retryable_http" || class == "transport_error") && n.Attempts < notificationAttempts {
+			return retainedNotificationOutcome{Status: "delivery_state_unverified", ResultClass: class}
+		}
+		if class != "retryable_http" && class != "nonretryable_http" && class != "transport_error" && class != "local_error" {
+			return retainedNotificationOutcome{Status: "delivery_state_unverified", ResultClass: class}
+		}
 		return retainedNotificationOutcome{Status: "failed", ResultClass: class}
 	}
 	return retainedNotificationOutcome{Status: "delivery_state_unverified", ResultClass: class}
