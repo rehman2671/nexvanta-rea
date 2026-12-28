@@ -3,6 +3,7 @@ package main
 import (
  "encoding/json"
  "net/http"
+	"time"
 )
 
 const diagnosticExportLimit = 4 * 1024 * 1024
@@ -26,4 +27,10 @@ func writeDiagnosticExport(w http.ResponseWriter, report UnifiedDiagnosticReport
  w.Header().Set("Content-Disposition", `attachment; filename="nexvanta-diagnostics.json"`)
  w.WriteHeader(http.StatusOK)
  _, _ = w.Write(append(data, '\n'))
+}
+
+func (a *app) exportUnifiedDiagnostics(w http.ResponseWriter, r *http.Request) {
+	if report, ok := a.readUnifiedDiagnostics(w, r); ok {
+		writeDiagnosticExport(w, report)
+	}
 }
