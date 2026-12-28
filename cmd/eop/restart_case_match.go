@@ -43,6 +43,8 @@ func (o *RestartCaseOutcomes) add(status string) {
 
 type RestartCaseMatchReport struct {
 	Status string `json:"status"`
+	Total int `json:"total_codes"`
+	Truncated bool `json:"truncated"`
 	Items []RestartCaseMatch `json:"items"`
 	Limitation string `json:"limitation"`
 }
