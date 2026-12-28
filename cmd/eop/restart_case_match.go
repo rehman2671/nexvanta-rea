@@ -6,6 +6,7 @@ import (
 )
 
 const restartCaseMatchLimit = 10
+const restartCaseMatchCodeLimit = 16
 
 // RestartCaseMatch is an exact numeric-code overlap, not causal equivalence.
 type RestartCaseMatch struct {
@@ -92,6 +93,7 @@ func matchRestartCasesWithHistory(d Device, r *RestartInvestigationReport, now t
 		out.Status = "no_retained_cases"
 		return out
 	case "retained_closed_cases":
+		if len(history.Cases) > diagnosticEpisodeLimit { out.Status = "history_unavailable"; return out }
 	default:
 		out.Status = "history_unavailable"
 		return out
@@ -142,7 +144,8 @@ func matchRestartCasesWithHistory(d Device, r *RestartInvestigationReport, now t
 		if interval.Code == 0 || interval.EarlierAt.IsZero() || interval.LaterAt.IsZero() ||
 			!interval.LaterAt.After(interval.EarlierAt) || interval.GapSeconds <= 0 ||
 			interval.EarlierRecord == 0 || interval.LaterRecord == 0 || interval.EarlierRecord == interval.LaterRecord ||
-			len(interval.EarlierSignatureRecords) == 0 || len(interval.LaterSignatureRecords) == 0 {
+			len(interval.EarlierSignatureRecords) == 0 || len(interval.LaterSignatureRecords) == 0 ||
+			interval.GapSeconds != int64(interval.LaterAt.Sub(interval.EarlierAt)/time.Second) {
 			return out
 		}
 		g := groups[interval.Code]
@@ -173,6 +176,9 @@ func matchRestartCasesWithHistory(d Device, r *RestartInvestigationReport, now t
 		codes = append(codes, code)
 	}
 	sort.Slice(codes, func(i, j int) bool { return codes[i] < codes[j] })
+	out.Total = len(codes)
+	out.Truncated = out.Total > restartCaseMatchCodeLimit
+	anyMatch := false
 	for _, code := range codes {
 		g := groups[code]
 		row := RestartCaseMatch{
@@ -220,18 +226,14 @@ func matchRestartCasesWithHistory(d Device, r *RestartInvestigationReport, now t
 			}
 			return row.Cases[i].IncidentID < row.Cases[j].IncidentID
 		})
-		out.Items = append(out.Items, row)
+		if row.MatchingCases > 0 { anyMatch = true }
+		if len(out.Items) < restartCaseMatchCodeLimit { out.Items = append(out.Items, row) }
 	}
-	if len(out.Items) == 0 {
+	if out.Total == 0 {
 		out.Status = "no_recurrence_review"
 		return out
 	}
 	out.Status = "no_matching_cases"
-	for _, item := range out.Items {
-		if item.MatchingCases > 0 {
-			out.Status = "historical_matches_for_review"
-			break
-		}
-	}
+	if anyMatch { out.Status = "historical_matches_for_review" }
 	return out
 }
