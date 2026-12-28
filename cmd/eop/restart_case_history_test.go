@@ -38,7 +38,7 @@ func TestRestartCaseHistory(t *testing.T){
  stale:=DiagnosticIncident{ID:"00000000-0000-4000-8000-000000000004",DeviceID:device,Rule:"REL-002",Channel:"System",Source:sourceFixture,Status:"open",OpenedAt:a.OpenedAt,EvidenceAt:a.EvidenceAt,Evidence:a.Evidence}
  for i,action:=range []string{"acknowledge","investigate","record_action","resume_investigation","record_action","close_unverified"}{at:=stale.OpenedAt.Add(time.Duration(i)*time.Minute);if i==5{at=now.Add(-time.Hour)};next,status:=transitionLifecycle(stale,LifecycleRequest{ExpectedRevision:stale.Revision,Action:action,Note:"private operator note"},at);if status!=200{t.Fatal(status)};stale=next}
  d.DiagnosticIncidents=[]DiagnosticIncident{stale}
- if r:=makeRestartCaseHistory(d,now);r.Status!="history_incomplete"||r.Rejected!=1||len(r.Cases)!=0{t.Fatal("stale action revision accepted",r)}
+ if r:=makeRestartCaseHistory(d,now);r.Status!="retained_closed_cases"||r.Rejected!=0||len(r.Cases)!=1||r.Cases[0].ActionRevision!=5{t.Fatal("latest post-resume action not retained",r)}
  malformed:=a
  action:=malformed.Lifecycle[2]
  code:=uint32(159)
