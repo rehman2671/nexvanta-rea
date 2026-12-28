@@ -61,6 +61,7 @@ func TestRecoveryBoundaryApplication(t *testing.T) {
 	}
 	v := DiagnosticIncident{Rule: "REL-003", Source: sourceFixture, Status: "awaiting_verification", Evidence: []ReliabilityEvent{marker(1, action.Add(-time.Hour))}, Recovery: &RecoveryObservation{ActionRevision: 1, ActionAt: action, Status: "awaiting_observations"}}
 	now := action.Add(5 * time.Minute)
+	id := "00000000-0000-4000-8000-000000000003"
 	for _, tc := range []struct {
 		events []ReliabilityEvent
 		want   string
@@ -69,7 +70,7 @@ func TestRecoveryBoundaryApplication(t *testing.T) {
 		{[]ReliabilityEvent{marker(1, action.Add(time.Second))}, "insufficient_evidence"},
 		{[]ReliabilityEvent{marker(2, action), marker(3, action.Add(time.Second))}, "recurrence_observed"},
 	} {
-		d := Device{ID: "test", Application: &StoredApplication{Snapshot: ApplicationSnapshot(ReliabilitySnapshot{DeviceID: "test", Source: sourceFixture, CollectedAt: now, Events: tc.events}), ReceivedAt: now}}
+		d := Device{ID: id, Application: &StoredApplication{Snapshot: ApplicationSnapshot(ReliabilitySnapshot{DeviceID: id, Source: sourceFixture, CollectedAt: now, Events: tc.events}), ReceivedAt: now}}
 		got := observeRecovery(v, d, now)
 		if got.Recovery.Status != tc.want {
 			t.Fatal(got.Recovery)
@@ -80,8 +81,9 @@ func TestRecoveryBoundaryApplication(t *testing.T) {
 func TestRecoveryBoundaryResetsQuietWindow(t *testing.T) {
 	action := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
 	v := DiagnosticIncident{Rule: "REL-002", Source: sourceFixture, Status: "awaiting_verification", Recovery: &RecoveryObservation{ActionRevision: 1, ActionAt: action, Status: "awaiting_observations"}}
+	id := "00000000-0000-4000-8000-000000000004"
 	observe := func(v DiagnosticIncident, at time.Time, events []ReliabilityEvent) DiagnosticIncident {
-		d := Device{ID: "test", Reliability: &StoredReliability{Snapshot: ReliabilitySnapshot{DeviceID: "test", Source: sourceFixture, CollectedAt: at, Events: events}, ReceivedAt: at}}
+		d := Device{ID: id, Reliability: &StoredReliability{Snapshot: ReliabilitySnapshot{DeviceID: id, Source: sourceFixture, CollectedAt: at, Events: events}, ReceivedAt: at}}
 		return observeRecovery(v, d, at)
 	}
 	for i := 1; i <= recoveryMinSamples; i++ {
