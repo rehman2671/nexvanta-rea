@@ -86,7 +86,8 @@ func TestRestartCaseMatchFailsClosedOnInvalidCurrentEvidence(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			d2, r2, now2 := caseMatchFixture(t)
 			tc.change(&d2, r2)
-			out := matchRestartCasesWithHistory(d2, r2, now2, history)
+			history2 := RestartCaseHistory{DeviceID: d2.ID, AsOf: now2, Status: history.Status, Cases: history.Cases}
+			out := matchRestartCasesWithHistory(d2, r2, now2, history2)
 			if out.Status != "current_evidence_unavailable" || len(out.Items) != 0 {
 				t.Fatal(out)
 			}
