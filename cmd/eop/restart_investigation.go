@@ -16,6 +16,10 @@ type RestartInvestigationReport struct {
  Boots []RestartBootDossier `json:"boots"`
  SignatureKnowledgeVersion string `json:"signature_knowledge_version"`
  RepeatedSignatures []RestartSignaturePattern `json:"repeated_signatures"`
+ RecurrenceIntervals []RestartRecurrenceInterval `json:"recurrence_intervals"`
+ ReviewQueue []RestartReviewTask `json:"review_queue"`
+ ReviewQueueTotal int `json:"review_queue_total"`
+ ReviewQueueTruncated bool `json:"review_queue_truncated"`
  Limitation string `json:"limitation"`
 }
 type RestartBootDossier struct{
@@ -40,7 +44,7 @@ func restartIntersects(a,b []uint64)bool{
 }
 func makeRestartInvestigation(d Device,u UnifiedDiagnosticReport,now time.Time)*RestartInvestigationReport{
  if d.Disabled{return nil}
- r:=&RestartInvestigationReport{Status:"evidence_unavailable",SourceClass:"unknown",RootCause:"unknown",Boots:[]RestartBootDossier{},UnassignedRecords:[]uint64{},SignatureKnowledgeVersion:restartSignatureVersion,RepeatedSignatures:[]RestartSignaturePattern{},
+ r:=&RestartInvestigationReport{Status:"evidence_unavailable",SourceClass:"unknown",RootCause:"unknown",Boots:[]RestartBootDossier{},UnassignedRecords:[]uint64{},SignatureKnowledgeVersion:restartSignatureVersion,RepeatedSignatures:[]RestartSignaturePattern{},RecurrenceIntervals:[]RestartRecurrenceInterval{},ReviewQueue:[]RestartReviewTask{},
   Limitation:"Bounded candidate associations, not confirmed reboot counts or root cause. Boot observation is not failure onset. Context is not causal evidence; no inference of security compromise, power failure or hardware fault. No automated remediation."}
  for _,c:=range u.Coverage{if c.Stream=="system"{r.SourceClass=c.Status;break}}
  if (r.SourceClass!="native"&&r.SourceClass!="synthetic")||d.Reliability==nil{return r}
@@ -94,5 +98,10 @@ func makeRestartInvestigation(d Device,u UnifiedDiagnosticReport,now time.Time)*
  r.Boots=append(r.Boots,x)
  }
  enrichRestartPatterns(r,d.Reliability,now)
+ r.RecurrenceIntervals=restartRecurrenceIntervals(r)
+ tasks:=collectRestartReviewTasks(r)
+ r.ReviewQueueTotal=len(tasks)
+ r.ReviewQueueTruncated=r.ReviewQueueTotal>restartReviewLimit
+ r.ReviewQueue=buildRestartReviewQueue(r)
  return r
 }
