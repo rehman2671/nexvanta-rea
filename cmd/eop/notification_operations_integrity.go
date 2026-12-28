@@ -15,11 +15,9 @@ func validateNotificationDeliveryQueue(q []Notification) error {
 		return errors.New("invalid notification queue size")
 	}
 	seen := make(map[string]bool, len(q))
-	live := make([]deliveryaudit.Record, 0, len(q))
-	now := time.Now().UTC()
 	for _, n := range q {
 		if n.ID == "" || n.IncidentID == "" || seen[n.ID] {
-			return errors.New("invalid notification identity or payload")
+			return errors.New("invalid notification identity")
 		}
 		seen[n.ID] = true
 		switch n.Status {
@@ -28,12 +26,26 @@ func validateNotificationDeliveryQueue(q []Notification) error {
 				return errors.New("invalid pending notification retry state")
 			}
 		case "delivered", "failed":
-			if n.NextAttempt.IsZero() == false {
+			if !n.NextAttempt.IsZero() {
 				return errors.New("terminal notification has a retry time")
 			}
 		default:
 			return errors.New("invalid notification status")
 		}
+	}
+	return nil
+}
+
+// Audit validation is stricter than queue ordering validation and is used by
+// the report projection. The worker separately checks the selected record's
+// audit immediately before dispatch.
+func validateNotificationDeliveryAudit(q []Notification) error {
+	if len(q) > notificationLimit {
+		return errors.New("invalid notification queue size")
+	}
+	live := make([]deliveryaudit.Record, 0, len(q))
+	now := time.Now().UTC()
+	for _, n := range q {
 		live = append(live, projectDeliveryRecord(n))
 	}
 	report := deliveryaudit.BuildArchive(deliveryaudit.Archive{}, live, deliveryaudit.ArchiveFilter{Page: 1}, now)

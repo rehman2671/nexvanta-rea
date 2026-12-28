@@ -77,7 +77,7 @@ func notificationResultClass(label string) string {
 
 func makeNotificationOperations(q []Notification, now time.Time) NotificationOperationsReport {
 	r := NotificationOperationsReport{AsOf: now, Status: "empty", Retained: len(q), Limit: notificationLimit, Rows: []NotificationOperationsRow{}, IncidentGroups: []NotificationIncidentGroup{}, Review: []string{}, Limitation: "Retained V1 lab outbox only, not delivery history or worker liveness. Ready means eligible for processing, not guaranteed HTTP dispatch or human receipt. Delivered entries can be pruned. No automatic retry or repair."}
-	r.QueueValid = validateNotificationDeliveryQueue(q) == nil
+	r.QueueValid = validateNotificationDeliveryQueue(q) == nil && validateNotificationDeliveryAudit(q) == nil
 	if !r.QueueValid {
 		r.Status = "invalid_queue"
 		r.Review = append(r.Review, "Review retained queue identity, bounds and retry state before authorized correction and worker restart.")

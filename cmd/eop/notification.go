@@ -187,6 +187,10 @@ func sendNotification(ctx context.Context, c *http.Client, target string, n Noti
 // An accepted HTTP request followed by process failure before commit can replay.
 func deliverOne(ctx context.Context, s *store, c *http.Client, target string, now time.Time) (bool, error) {
 	s.mu.Lock()
+	if err := validateNotificationDeliveryQueue(s.s.Notifications); err != nil {
+		s.mu.Unlock()
+		return false, err
+	}
 	var selected *Notification
 	for _, n := range s.s.Notifications {
 		if n.Status == "pending" && !n.NextAttempt.After(now) {
