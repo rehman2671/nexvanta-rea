@@ -44,6 +44,20 @@ func postActionFailure(rule string, e ReliabilityEvent) bool {
 	return rule == "REL-003" && applicationKind(e.Provider, e.EventID) != ""
 }
 
+func recoveryEvidenceValid(rule string, s ReliabilitySnapshot) bool {
+	if !uuidRE.MatchString(s.DeviceID) || s.CollectedAt.IsZero() || len(s.Events) >= eventLimit {
+		return false
+	}
+	if len(s.Events) == 0 {
+		if rule == "REL-002" { return s.Source == sourceWindows || s.Source == sourceFixture }
+		if rule == "REL-003" { return s.Source == sourceApplication || s.Source == sourceFixture }
+		return false
+	}
+	if rule == "REL-002" { return reliabilityEvidenceValid(s) }
+	if rule == "REL-003" { return applicationEvidenceValid(ApplicationSnapshot(s)) }
+	return false
+}
+
 func observeRecovery(v DiagnosticIncident, d Device, now time.Time) DiagnosticIncident {
 	if v.Status != "awaiting_verification" || v.Recovery == nil {
 		return v
@@ -66,13 +80,8 @@ func observeRecovery(v DiagnosticIncident, d Device, now time.Time) DiagnosticIn
 	}
 	prevReceived := q.LastReceived
 	q.LastReceived = received
-	validSnapshot := false
-	if v.Rule == "REL-002" {
-		validSnapshot = reliabilityEvidenceValid(s)
-	} else if v.Rule == "REL-003" {
-		validSnapshot = applicationEvidenceValid(ApplicationSnapshot(s))
-	}
-	if d.Disabled || !validSnapshot || s.Source != v.Source || !s.CollectedAt.After(q.ActionAt) || !received.After(q.ActionAt) || received.After(now) || s.CollectedAt.After(received) || received.Sub(s.CollectedAt) > recoveryFresh || now.Sub(received) > recoveryFresh {
+	validSnapshot := recoveryEvidenceValid(v.Rule, s)
+	if d.Disabled || s.DeviceID != d.ID || !validSnapshot || s.Source != v.Source || !s.CollectedAt.After(q.ActionAt) || !received.After(q.ActionAt) || received.After(now) || s.CollectedAt.After(received) || received.Sub(s.CollectedAt) > recoveryFresh || now.Sub(received) > recoveryFresh {
 		reset("insufficient_evidence")
 	} else {
 		// A recurrence must be a distinct, strictly post-action record. Reused
