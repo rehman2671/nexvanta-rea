@@ -14,14 +14,14 @@ import (
 func TestNotificationIdentityConflict(t *testing.T) {
  n:=time.Date(2026,12,15,0,0,0,0,time.UTC)
  due:=n.Add(-time.Hour)
- base:=payloadCapacityNotice("00000000-0000-4000-8000-000000000002","opened",n)
- base.Severity="warning";base.UsageBP=8800;base.ForecastStatus="projected_threshold";base.SecuritySLADueAt=&due;base.SecurityCVE="CVE-2026-1234";base.SecurityMatched=2;base.FleetAffected=3
+ id:="00000000-0000-4000-8000-000000000002"
+ base:=Notification{ID:id+":sla_ack_overdue",IncidentID:id,Source:advisoryCurated,Kind:"sla_ack_overdue",Severity:"high",EvidenceAt:n,CreatedAt:n,Status:"pending",NextAttempt:n,Rule:securitySLARule,SecuritySLADueAt:&due,SecurityCVE:"CVE-2026-1234",SecurityMatched:2}
  for _,tc:=range []struct{name string;change func(*Notification)}{
   {"incident",func(v *Notification){v.IncidentID="other"}},
   {"device",func(v *Notification){v.DeviceID="other"}},
   {"source",func(v *Notification){v.Source=sourceWindows}},
   {"kind",func(v *Notification){v.Kind="warning_cleared"}},
-  {"severity",func(v *Notification){v.Severity="high"}},
+  {"severity",func(v *Notification){v.Severity="warning"}},
   {"usage",func(v *Notification){v.UsageBP++}},
   {"forecast",func(v *Notification){v.ForecastStatus="threshold_reached"}},
   {"evidence time",func(v *Notification){v.EvidenceAt=n.Add(time.Second)}},
