@@ -20,6 +20,8 @@ func TestNotificationManagerSummary(t *testing.T) {
 	failed := managerNotice(id, "warning_cleared", now)
 	failed.UsageBP, failed.ForecastStatus, failed.Status = 8500, "no_rising_trend", "failed"
 	failed.NextAttempt = time.Time{}
+	failed.Attempts = 1
+	failed.LastResult = "http_400"
 	other := managerNotice("00000000-0000-4000-8000-000000000003", "opened", now)
 	other.Source = performanceWindows
 	invalid := managerNotice("00000000-0000-4000-8000-000000000004", "opened", now)
@@ -92,6 +94,8 @@ func TestNotificationManagerBoundaries(t *testing.T) {
 		}
 		q[0].Status = "delivered"
 		q[0].NextAttempt = time.Time{}
+		q[0].Attempts = 1
+		q[0].LastResult = "http_204"
 		m = notificationManagerSummary(makeNotificationOperations(q, now))
 		if m.Status == "capacity_exhausted" || len(notificationManagerReview(m)) != 0 {
 			t.Fatal(m)
