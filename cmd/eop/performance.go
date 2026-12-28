@@ -166,7 +166,7 @@ func makePerformanceReport(id string, p *StoredPerformance, r *StoredReliability
 		return out
 	}
 	corr := correlateBoots(r.Snapshot.Events, r.Snapshot.CollectedAt, now, false)
-	if corr.Status != "candidate_associations" {
+	if corr.Status != "candidate_associations" || len(corr.Unassigned) != 0 {
 		return out
 	}
 	for _, b := range corr.Candidates {
