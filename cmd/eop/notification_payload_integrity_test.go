@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -78,7 +79,7 @@ func TestNotificationEnqueueIdentityIntegrity(t *testing.T) {
 	if err:=appendNotification(&s,replay);err!=nil||len(s.Notifications)!=1 {t.Fatal("exact replay",err,s.Notifications)}
 	conflict:=base;conflict.Source=sourceWindows
 	before:=append([]Notification(nil),s.Notifications...)
-	if err:=appendNotification(&s,conflict);err==nil||len(s.Notifications)!=1||s.Notifications[0]!=before[0] {t.Fatal("identity conflict accepted",err,s.Notifications)}
+	if err:=appendNotification(&s,conflict);err==nil||len(s.Notifications)!=1||!reflect.DeepEqual(s.Notifications[0],before[0]) {t.Fatal("identity conflict accepted",err,s.Notifications)}
 	invalid:=base;invalid.Status="delivered"
 	if err:=appendNotification(&s,invalid);err==nil||len(s.Notifications)!=1 {t.Fatal("invalid new event accepted",err)}
 }
