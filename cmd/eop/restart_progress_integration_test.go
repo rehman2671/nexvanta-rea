@@ -21,5 +21,5 @@ func TestRestartProgressIntegration(t *testing.T){
  if r==nil||r.Progress.Status!="active_incident_review"||len(r.Progress.Items)!=1||r.Progress.Items[0].Stage!="awaiting_verification"||r.Progress.Items[0].ReportedActions!=1{t.Fatal(r)}
  raw,err:=json.Marshal(r);if err!=nil||!bytes.Contains(raw,[]byte("investigation_progress"))||bytes.Contains(raw,[]byte("private progress note")){t.Fatal(err,string(raw))}
  var html bytes.Buffer
- if err:=unifiedDiagnosticTemplate.Execute(&html,u);err!=nil||!strings.Contains(html.String(),"Retained investigation progress")||strings.Contains(html.String(),"private progress note"){t.Fatal(err,html.String())}
+ if err:=unifiedDiagnosticTemplate.Execute(&html,u);err!=nil||!strings.Contains(html.String(),"Investigation progress")||strings.Contains(html.String(),"private progress note"){t.Fatal(err,html.String())}
 }
