@@ -140,11 +140,19 @@ type PerformanceReport struct {
 
 func makePerformanceReport(id string, p *StoredPerformance, r *StoredReliability, now time.Time) PerformanceReport {
 	out := PerformanceReport{DeviceID: id, Status: "no_snapshot", Samples: []PerformanceSample{}, PreBoot: []PreBootEvidence{}, RootCause: "unknown", Limitation: "Bounded, client-reported samples; prior to boot observation is not necessarily prior to failure. Gaps, missing sensors and no sample do not establish health. No hardware failure or causal inference."}
-	if p == nil || p.Snapshot.DeviceID != id {
+	if p == nil {
 		return out
 	}
 	s := p.Snapshot
 	out.Source = s.Source
+	if s.DeviceID != id {
+		out.Status = "identity_mismatch"
+		return out
+	}
+	if !performanceEvidenceValid(s) {
+		out.Status = "invalid_resource_evidence"
+		return out
+	}
 	out.Samples = s.Samples
 	if s.CollectedAt.After(now) || now.Sub(s.CollectedAt) > 15*time.Minute || len(s.Samples) == 0 || now.Sub(s.Samples[len(s.Samples)-1].At) > 2*time.Minute {
 		out.Status = "stale_or_future_snapshot"
