@@ -22,6 +22,8 @@ type RestartInvestigationReport struct {
  ReviewQueueTruncated bool `json:"review_queue_truncated"`
  Progress RestartProgress `json:"investigation_progress"`
  CaseMatches RestartCaseMatchReport `json:"historical_case_matches"`
+ History RestartHistoryComparison `json:"historical_interval_comparison"`
+ Spacing RestartSpacingReview `json:"spacing_review"`
  EvidenceQuality RestartEvidenceQuality `json:"evidence_quality"`
  Recommendations []RestartRecommendation `json:"evidence_recommendations"`
  Limitation string `json:"limitation"`
@@ -50,7 +52,7 @@ func makeRestartInvestigation(d Device,u UnifiedDiagnosticReport,now time.Time)*
  if d.Disabled{return nil}
  r:=&RestartInvestigationReport{Status:"evidence_unavailable",SourceClass:"unknown",RootCause:"unknown",Boots:[]RestartBootDossier{},UnassignedRecords:[]uint64{},SignatureKnowledgeVersion:restartSignatureVersion,RepeatedSignatures:[]RestartSignaturePattern{},RecurrenceIntervals:[]RestartRecurrenceInterval{},ReviewQueue:[]RestartReviewTask{},
   Limitation:"Bounded candidate associations, not confirmed reboot counts or root cause. Boot observation is not failure onset. Context is not causal evidence; no inference of security compromise, power failure or hardware fault. No automated remediation."}
- defer func(){r.Progress=makeRestartProgress(d,now);r.CaseMatches=matchRestartCases(d,r,now);r.EvidenceQuality=restartEvidenceQuality(r);r.Recommendations=restartRecommendations(r)}()
+ defer func(){r.Progress=makeRestartProgress(d,now);r.CaseMatches=matchRestartCases(d,r,now);collected:=time.Time{};if d.Reliability!=nil{collected=d.Reliability.Snapshot.CollectedAt};r.History=restartHistoryComparison(r,collected);r.Spacing=restartSpacingReview(r.History);r.EvidenceQuality=restartEvidenceQuality(r);r.Recommendations=restartRecommendations(r)}()
  for _,c:=range u.Coverage{if c.Stream=="system"{r.SourceClass=c.Status;break}}
  if (r.SourceClass!="native"&&r.SourceClass!="synthetic")||d.Reliability==nil{return r}
  snapshot:=d.Reliability.Snapshot
