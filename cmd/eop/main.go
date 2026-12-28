@@ -405,6 +405,8 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
   fields=[]string{"id","claimed_at","outcome"}
  case *EvidenceRequestOpen:
   fields=[]string{"source","stream","hypothesis"}
+ case *EvidenceRetryOpen:
+  fields=[]string{"expected_revision"}
  case *EvidenceRequestTransition:
   fields=[]string{"expected_revision","action"}
  case *ObjectiveOpen:
@@ -798,6 +800,7 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /lab/endpoint-evidence-report/{id}", a.endpointEvidencePage)
 	m.HandleFunc("POST /lab/endpoint-evidence/{id}", a.openEndpointEvidence)
 	m.HandleFunc("POST /lab/endpoint-evidence/{id}/{request}/transition", a.transitionEndpointEvidence)
+	m.HandleFunc("POST /lab/endpoint-evidence/{id}/{request}/retry", a.retryEndpointEvidence)
 	m.HandleFunc("GET /lab/platform-objectives", a.getObjectives)
 	m.HandleFunc("GET /lab/platform-objectives-report", a.objectivesPage)
 	m.HandleFunc("POST /lab/platform-objectives", a.openProblemObjective)
