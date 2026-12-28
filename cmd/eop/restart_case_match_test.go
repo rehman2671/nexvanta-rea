@@ -39,7 +39,7 @@ func historicalCase(source string, closed time.Time, opening []uint64, recurrenc
 func TestRestartCaseMatchExactHistoricalEvidence(t *testing.T) {
 	d, r, now := caseMatchFixture(t)
 	closed := now.Add(-3 * time.Hour)
-	history := RestartCaseHistory{Status: "retained_closed_cases", Cases: []RestartCase{
+	history := RestartCaseHistory{DeviceID: d.ID, Status: "retained_closed_cases", Cases: []RestartCase{
 		historicalCase(sourceFixture, closed, []uint64{50, 51}, 55, 159, "selected_failure_observed"),
 	}}
 	out := matchRestartCasesWithHistory(d, r, now, history)
@@ -63,7 +63,7 @@ func TestRestartCaseMatchRejectsOverlapWrongSourceAndFutureCase(t *testing.T) {
 		historicalCase(sourceFixture, earliest.Add(time.Minute), []uint64{50, 51}, 57, 159, "selected_failure_observed"),
 		historicalCase(sourceFixture, now.Add(-3*time.Hour), []uint64{50, 51}, 2, 159, "selected_failure_observed"),
 	}
-	out := matchRestartCasesWithHistory(d, r, now, RestartCaseHistory{Status: "retained_closed_cases", Cases: cases})
+	out := matchRestartCasesWithHistory(d, r, now, RestartCaseHistory{DeviceID: d.ID, Status: "retained_closed_cases", Cases: cases})
 	if out.Status != "no_matching_cases" || len(out.Items) != 1 || out.Items[0].MatchingCases != 0 {
 		t.Fatal(out)
 	}
