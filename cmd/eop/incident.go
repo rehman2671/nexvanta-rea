@@ -43,6 +43,13 @@ func evaluateCapacityIncident(d Device, now time.Time) Device {
 		if !p.At.After(v.LastEvidenceAt) {
 			return d
 		}
+		// Every intervening retained sample matters. A high sample between two
+		// low endpoints breaks the recovery window even if the latest sample is low.
+		for _, sample := range d.Performance.Snapshot.Samples {
+			if sample.At.After(v.LastEvidenceAt) && sample.Disk > recoveryThreshold {
+				v.RecoverySince = time.Time{}
+			}
+		}
 	} else {
 		if !r.Warning || r.CurrentBP == nil {
 			return d
