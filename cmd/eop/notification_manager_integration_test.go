@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"eop.local/s1lab/internal/deliveryaudit"
 )
 
 func TestOperationsCenterNotificationReviewIntegration(t *testing.T) {
@@ -12,7 +14,12 @@ func TestOperationsCenterNotificationReviewIntegration(t *testing.T) {
 	id:="00000000-0000-4000-8000-000000000002"
 	item:=managerNotice(id,"opened",now)
 	item.Status="failed"
+	item.LastResult="http_400"
 	item.NextAttempt=time.Time{}
+	audit,err:=deliveryaudit.RecordAttempt(item.DeliveryAudit,item.Attempts,"failed","http_400",now)
+	if err!=nil{t.Fatal(err)}
+	item.DeliveryAudit=audit
+	item.Attempts=1
 	s:=State{Devices:map[string]Device{},Notifications:[]Notification{item}}
 	for _,over:=range []bool{false,true} {
 		if over {
