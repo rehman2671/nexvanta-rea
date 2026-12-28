@@ -62,7 +62,7 @@ func notificationPayloadValid(n Notification) bool {
 			return true
 		}
 	case caseSLARule:
-		if !validID || !noOtherDue("case") || n.DeviceID != "" ||
+		if n.ID != n.IncidentID+":"+strings.TrimSuffix(n.Kind, "_overdue") || !noOtherDue("case") || n.DeviceID != "" ||
 			!canonicalNotificationID(n.IncidentID, "diagnostic-case-") ||
 			!caseNotificationSource(n.Source) || !validDue(n.CaseSLADueAt) {
 			return false
@@ -72,19 +72,19 @@ func notificationPayloadValid(n Notification) bool {
 			return true
 		}
 	case platformPreventiveRule:
-		return validID && noOtherDue("platform") && canonicalNotificationID(n.IncidentID, "platform-preventive:") &&
+		return n.ID == n.IncidentID+":overdue" && noOtherDue("platform") && canonicalNotificationID(n.IncidentID, "platform-preventive:") &&
 			n.DeviceID == "" && validNotificationComponent(n.Source) && n.Kind == "maintenance_overdue" &&
 			n.Severity == "high" && validDue(n.PlatformPreventiveDueAt)
 	default:
-		if isHardwareOpeningRule(n.Rule) {
-			return n.ID == hardwareOpeningID(n.IncidentID) && noOtherDue("") &&
-				uuidRE.MatchString(n.IncidentID) && uuidRE.MatchString(n.DeviceID) &&
-				(n.Source == "native" || n.Source == "synthetic") && n.Kind == "opened"
-		}
 		if isHardwareSLARule(n.Kind) && isHardwareOpeningRule(n.Rule) {
 			return validID && noOtherDue("hardware") && uuidRE.MatchString(n.IncidentID) &&
 				uuidRE.MatchString(n.DeviceID) && (n.Source == "native" || n.Source == "synthetic") &&
 				validDue(n.HardwareSLADueAt)
+		}
+		if isHardwareOpeningRule(n.Rule) {
+			return n.ID == hardwareOpeningID(n.IncidentID) && noOtherDue("") &&
+				uuidRE.MatchString(n.IncidentID) && uuidRE.MatchString(n.DeviceID) &&
+				(n.Source == "native" || n.Source == "synthetic") && n.Kind == "opened"
 		}
 	}
 	return false
