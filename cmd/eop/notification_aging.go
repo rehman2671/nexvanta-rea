@@ -29,7 +29,7 @@ func makeNotificationAging(q []Notification, r *NotificationOperationsReport) *N
 			continue
 		}
 		row := &r.Rows[i]
-		outcome := retainedDeliveryOutcome(n, r.AsOf, DiagnosticDeliveryTrace{})
+		outcome := notificationRetainedOutcome(n, r.AsOf)
 		if !row.PayloadValid || n.CreatedAt.IsZero() || n.CreatedAt.After(r.AsOf) || (outcome.Status != "ready_to_process" && outcome.Status != "waiting_retry") || (row.State != "waiting_predecessor" && row.State != outcome.Status) {
 			a.UnverifiedPending++
 			continue
