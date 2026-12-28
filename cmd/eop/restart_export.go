@@ -3,7 +3,6 @@ package main
 import (
  "encoding/json"
  "net/http"
-	"time"
 )
 
 const diagnosticExportLimit = 4 * 1024 * 1024
