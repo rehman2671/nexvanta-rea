@@ -46,13 +46,13 @@ func validateNotificationDeliveryQueue(q []Notification) error {
 type retainedNotificationOutcome struct { Status, ResultClass string }
 
 func notificationRetainedOutcome(n Notification, now time.Time) retainedNotificationOutcome {
-	if n.CreatedAt.IsZero() || n.CreatedAt.After(now) || n.NextAttempt.Before(n.CreatedAt) {
+	if n.CreatedAt.IsZero() || n.CreatedAt.After(now) {
 		return retainedNotificationOutcome{Status: "delivery_state_unverified"}
 	}
 	class := notificationResultClass(n.LastResult)
 	switch n.Status {
 	case "pending":
-		if n.NextAttempt.IsZero() || n.Attempts < 0 || n.Attempts >= notificationAttempts {
+		if n.NextAttempt.IsZero() || n.NextAttempt.Before(n.CreatedAt) || n.Attempts < 0 || n.Attempts >= notificationAttempts {
 			return retainedNotificationOutcome{Status: "delivery_state_unverified", ResultClass: class}
 		}
 		if n.Attempts == 0 && n.LastResult != "" {
