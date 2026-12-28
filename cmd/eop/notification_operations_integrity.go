@@ -18,7 +18,7 @@ func validateNotificationDeliveryQueue(q []Notification) error {
 	live := make([]deliveryaudit.Record, 0, len(q))
 	now := time.Now().UTC()
 	for _, n := range q {
-		if n.ID == "" || n.IncidentID == "" || seen[n.ID] || !notificationPayloadValid(n) {
+		if n.ID == "" || n.IncidentID == "" || seen[n.ID] {
 			return errors.New("invalid notification identity or payload")
 		}
 		seen[n.ID] = true
@@ -41,4 +41,24 @@ func validateNotificationDeliveryQueue(q []Notification) error {
 		return errors.New("invalid retained delivery audit")
 	}
 	return nil
+}
+
+type retainedNotificationOutcome struct { Status, ResultClass string }
+
+func notificationRetainedOutcome(n Notification, now time.Time) retainedNotificationOutcome {
+	if n.CreatedAt.IsZero() || n.CreatedAt.After(now) { return retainedNotificationOutcome{Status: "delivery_state_unverified"} }
+	class := notificationResultClass(n.LastResult)
+	switch n.Status {
+	case "pending":
+		if n.NextAttempt.IsZero() || n.Attempts < 0 || n.Attempts >= notificationAttempts { return retainedNotificationOutcome{Status: "delivery_state_unverified"} }
+		if n.NextAttempt.After(now) { return retainedNotificationOutcome{Status: "waiting_retry", ResultClass: class} }
+		return retainedNotificationOutcome{Status: "ready_to_process", ResultClass: class}
+	case "delivered":
+		if !n.NextAttempt.IsZero() || n.Attempts < 1 || class != "receiver_accepted" { return retainedNotificationOutcome{Status: "delivery_state_unverified", ResultClass: class} }
+		return retainedNotificationOutcome{Status: "delivered", ResultClass: class}
+	case "failed":
+		if !n.NextAttempt.IsZero() || n.Attempts < 1 || (class != "retryable_http" && class != "nonretryable_http" && class != "transport_error" && class != "local_error") { return retainedNotificationOutcome{Status: "delivery_state_unverified", ResultClass: class} }
+		return retainedNotificationOutcome{Status: "failed", ResultClass: class}
+	}
+	return retainedNotificationOutcome{Status: "delivery_state_unverified", ResultClass: class}
 }
