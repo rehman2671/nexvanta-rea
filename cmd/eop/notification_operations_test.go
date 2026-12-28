@@ -22,10 +22,12 @@ func TestNotificationOperations(t *testing.T) {
 	d.LastResult = "transport_error"
 	d.Attempts = 1
 	d.NextAttempt = time.Time{}
+	d.NextAttempt = time.Time{}
 	e := payloadCapacityNotice("00000000-0000-4000-8000-000000000005", "opened", n)
 	e.Status = "delivered"
 	e.LastResult = "http_204"
 	e.Attempts = 1
+	e.NextAttempt = time.Time{}
 	e.NextAttempt = time.Time{}
 	q := []Notification{a, b, c, d, e}
 	before := append([]Notification(nil), q...)
@@ -103,6 +105,9 @@ func TestNotificationOperationsBoundaries(t *testing.T) {
 			q[i].IncidentID = q[i].ID
 		}
 		q[0].Status = "delivered"
+		q[0].Attempts = 1
+		q[0].LastResult = "http_204"
+		q[0].NextAttempt = time.Time{}
 		r := makeNotificationOperations(q, n)
 		if r.Status == "capacity_exhausted" || r.Delivered != 1 {
 			t.Fatal(r)
@@ -113,6 +118,7 @@ func TestNotificationOperationsBoundaries(t *testing.T) {
 		v.Status = "failed"
 		v.Attempts = 1
 		v.LastResult = "http_400"
+		v.NextAttempt = time.Time{}
 		b := payloadCapacityNotice(a.IncidentID, "severity_increased", n)
 		r := makeNotificationOperations([]Notification{v, b}, n)
 		if r.Ready != 1 || r.WaitingPredecessor != 0 {
