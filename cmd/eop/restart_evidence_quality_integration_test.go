@@ -19,7 +19,7 @@ func TestRestartEvidenceQualityReportIntegration(t *testing.T){
  r:=u.RestartInvestigation
  if r==nil||r.EvidenceQuality.Status!="bounded_observations"||r.EvidenceQuality.SourceClass!="synthetic"||len(r.EvidenceQuality.SignatureRecords)!=1||r.EvidenceQuality.SignatureRecords[0]!=2||r.EvidenceQuality.RootCauseStatus!="unverified"{t.Fatal(r)}
  var html bytes.Buffer
- if err:=unifiedDiagnosticTemplate.Execute(&html,u);err!=nil||!bytes.Contains(html.Bytes(),[]byte("Diagnostic evidence quality")){t.Fatal(err)}
+ if err:=unifiedDiagnosticTemplate.Execute(&html,u);err!=nil||!bytes.Contains(html.Bytes(),[]byte("Evidence quality")){t.Fatal(err)}
  raw,err:=json.Marshal(r)
  if err!=nil||!bytes.Contains(raw,[]byte("evidence_quality")){t.Fatal(err)}
  s.Snapshot.Truncated=true
