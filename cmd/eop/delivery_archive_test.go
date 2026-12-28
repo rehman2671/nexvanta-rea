@@ -17,7 +17,7 @@ func TestDeliveryArchivePrunePersistence(t *testing.T){
  audit,e:=deliveryaudit.RecordAttempt(deliveryaudit.Audit{},0,"delivered","http_204",n);if e!=nil{t.Fatal(e)}
  state.Notifications[0]=Notification{ID:id,IncidentID:uuid(),Rule:"HW-STORAGE",Source:"native",Severity:"high",Kind:"opened",CreatedAt:n,Status:"delivered",Attempts:1,DeliveryAudit:audit}
  if e=s.save(state);e!=nil{t.Fatal(e)}
- next:=clone(s.s);item:=Notification{ID:uuid(),IncidentID:uuid(),Severity:"warning",Status:"pending",CreatedAt:n,NextAttempt:n}
+ next:=clone(s.s);item:=notificationIntegrityFixture(n);item.IncidentID=uuid();item.ID=item.IncidentID+":opened"
  if e=appendNotification(&next,item);e!=nil{t.Fatal(e)}
  if len(next.DeliveryArchive.Records)!=1||next.DeliveryArchive.Records[0].ID!=id||len(s.s.DeliveryArchive.Records)!=0{t.Fatal("archive not staged")}
  if e=s.save(next);e!=nil{t.Fatal(e)}
