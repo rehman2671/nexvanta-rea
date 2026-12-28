@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -35,11 +36,15 @@ func TestNotificationOperations(t *testing.T) {
 	// Compare reported eligibility with actual worker selection.
 	s := &store{dir: t.TempDir(), s: State{Notifications: q}}
 	calls := []string{}
-	client := &http.Client{Transport: deliveryIntegrityTransport(func(req *http.Request) (*http.Response, error) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		calls = append(calls, req.Header.Get("Idempotency-Key"))
-		return &http.Response{StatusCode: 204, Body: io.NopCloser(strings.NewReader(""))}, nil
-	})}
-	if ok, err := deliverOne(context.Background(), s, client, "http://127.0.0.1:8444/notifications", n); !ok || err != nil || !reflect.DeepEqual(calls, []string{c.ID}) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	target := server.URL + "/notifications"
+	client, err := notificationClient(target)
+	if err != nil { t.Fatal(err) }
+	if ok, err := deliverOne(context.Background(), s, client, target, n); !ok || err != nil || !reflect.DeepEqual(calls, []string{c.ID}) {
 		t.Fatal(ok, err, calls)
 	}
 	r = makeNotificationOperations(s.s.Notifications, n)
