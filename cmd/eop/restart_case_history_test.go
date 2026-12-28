@@ -33,6 +33,16 @@ func TestRestartCaseHistory(t *testing.T){
   {"duplicate event",func(v *DiagnosticIncident){v.Evidence=append(v.Evidence,v.Evidence[0])}},
   {"bad transition",func(v *DiagnosticIncident){v.Lifecycle[1].Action="close_unverified"}},
  }{t.Run(tc.name,func(t *testing.T){v:=makeCase(a.ID,sourceFixture,now.Add(-time.Hour));tc.change(&v);d.DiagnosticIncidents=[]DiagnosticIncident{v};r:=makeRestartCaseHistory(d,now);if r.Status!="history_incomplete"||r.Rejected!=1||len(r.Cases)!=0{t.Fatal(r)}})}
+ stale:=DiagnosticIncident{ID:"00000000-0000-4000-8000-000000000004",DeviceID:device,Rule:"REL-002",Channel:"System",Source:sourceFixture,Status:"open",OpenedAt:a.OpenedAt,EvidenceAt:a.EvidenceAt,Evidence:a.Evidence}
+ for i,action:=range []string{"acknowledge","investigate","record_action","resume_investigation","close_unverified"}{at:=stale.OpenedAt.Add(time.Duration(i)*time.Minute);if i==4{at=now.Add(-time.Hour)};next,status:=transitionLifecycle(stale,LifecycleRequest{ExpectedRevision:stale.Revision,Action:action,Note:"private operator note"},at);if status!=200{t.Fatal(status)};stale=next}
+ d.DiagnosticIncidents=[]DiagnosticIncident{stale}
+ if r:=makeRestartCaseHistory(d,now);r.Status!="history_incomplete"||r.Rejected!=1||len(r.Cases)!=0{t.Fatal("stale action revision accepted",r)}
+ malformed:=a
+ action:=malformed.Lifecycle[2]
+ code:=uint32(159)
+ malformed.Recovery=&RecoveryObservation{ActionRevision:action.Revision,ActionAt:action.At,Status:"recurrence_observed",LastReceived:action.At.Add(30*time.Second),Samples:1,FirstAt:action.At.Add(5*time.Second),FirstReceived:action.At.Add(5*time.Second),LastAt:action.At.Add(10*time.Second),Recurrence:&ReliabilityEvent{Provider:"Microsoft-Windows-Kernel-Power",EventID:41,RecordID:99,At:action.At.Add(20*time.Second),Bugcheck:&code}}
+ d.DiagnosticIncidents=[]DiagnosticIncident{malformed}
+ if r:=makeRestartCaseHistory(d,now);len(r.Cases)!=1||r.Cases[0].Resolution.Status!="not_established"{t.Fatal("mixed recovery evidence accepted",r)}
  d.DiagnosticIncidents=[]DiagnosticIncident{a,a};if r:=makeRestartCaseHistory(d,now);r.Rejected!=2||len(r.Cases)!=0{t.Fatal(r)}
  d.Disabled=true;if r:=makeRestartCaseHistory(d,now);r.Status!="device_disabled"||len(r.Cases)!=0{t.Fatal(r)}
  d.Disabled=false;d.DiagnosticIncidents=make([]DiagnosticIncident,diagnosticEpisodeLimit+1);if r:=makeRestartCaseHistory(d,now);r.Status!="history_limit_exceeded"{t.Fatal(r)}
