@@ -39,6 +39,7 @@ func TestApplyMaintenanceRetainsRestartActionBaseline(t *testing.T){
  marker:=unclean(2,at);marker.Bugcheck=&code
  d:=Device{ID:id,Reliability:&StoredReliability{ReliabilitySnapshot{id,sourceFixture,n,[]ReliabilityEvent{boot(1,at),marker},false},n}}
  task:=MaintenanceTask{ID:taskID,Opening:EarlyWarningSignal{Rule:"EW-RESTART",SourceClass:"synthetic"},OpenedAt:n.Add(-time.Hour),Stage:"investigating",Revision:2,Assignee:"team-1",History:[]MaintenanceEvent{{Revision:1,At:n.Add(-time.Hour),Actor:"lab-admin",Action:"assign",Assignee:"team-1"},{Revision:2,At:n.Add(-time.Minute),Actor:"lab-admin",Action:"start",Assignee:"team-1"}}}
+ d.MaintenanceTasks=[]MaintenanceTask{task}
  s:=State{Devices:map[string]Device{id:d}}
  next,got,status:=applyMaintenance(s,id,taskID,MaintenanceRequest{ExpectedRevision:2,Action:"record_action",Disposition:"maintenance_attempt_reported"},n)
  if status!=200||len(got.History)!=3||got.History[2].RestartBaseline==nil||len(got.History[2].RestartBaseline.Signatures)!=1||got.History[2].RestartBaseline.Signatures[0].Code!=159{t.Fatal(status,got)}
