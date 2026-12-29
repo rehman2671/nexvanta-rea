@@ -25,7 +25,7 @@ func readV2RestartSignatures(ctx context.Context,tx *sql.Tx,tenant,class string,
  for i:=range maintenance{if maintenance[i].Rule=="EW-RESTART"{action=&maintenance[i];break}}
  if action==nil{return nil,nil}
  out:=&V2RestartSignatureReview{Revision:action.Revision,Status:"contract_unavailable",Baseline:[]RestartBaselineSignature{},Matches:[]RestartBaselineSignature{},
- Limitation:"Optional schema-18 lab receipt reconstruction for one active audited restart action. Numeric stop-code equality is not a verified recurrence, cause, or repair outcome. No raw historical payload in this report; no historical backfill or tenant-user raw access."}
+ Limitation:"Optional schema-19 lab receipt reconstruction for one active audited restart action. Numeric stop-code equality is not a verified recurrence, cause, or repair outcome. No raw historical payload in this report; no historical backfill or tenant-user raw access."}
  var available bool
  if e:=tx.QueryRowContext(ctx,"SELECT to_regprocedure('nexvanta.warning_restart_baseline_evidence(uuid,uuid,text)') IS NOT NULL").Scan(&available);e!=nil{return nil,errors.New("restart baseline capability check failed")}
  if !available{return out,nil}
