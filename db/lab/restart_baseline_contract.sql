@@ -3,7 +3,7 @@
 -- input, history scan, tenant-user raw grant, write or schema version change.
 BEGIN;
 DO $$ BEGIN
- IF (SELECT max(version) FROM nexvanta.schema_version) IS DISTINCT FROM 18 THEN
+ IF (SELECT max(version) FROM nexvanta.schema_version) IS DISTINCT FROM 19 THEN
   RAISE EXCEPTION 'expected schema 18';
  END IF;
 END $$;
