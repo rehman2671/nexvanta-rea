@@ -17,6 +17,9 @@ type RestartMaintenanceContext struct {
 
 type RestartMaintenanceAttempt struct {
  MaintenanceAttemptSummary
+ Baseline *RestartActionBaseline `json:"signature_baseline,omitempty"`
+ SignatureComparison string `json:"signature_comparison"`
+ LaterSameCode []RestartBaselineSignature `json:"later_same_code_observations"`
  LaterBootRecords []uint64 `json:"later_unexpected_boot_records"`
 }
 
@@ -26,7 +29,7 @@ func makeRestartMaintenanceContext(d Device,r *RestartInvestigationReport,now ti
   Status:"history_not_available_in_input",
   SourceClass:r.SourceClass,
   Attempts:[]RestartMaintenanceAttempt{},
-  Limitation:"Same endpoint, EW-RESTART warning rule and source only. Historical stop codes are not retained in this workflow. Operator-reported actions and outcomes are unverified. Later boot observations do not establish failure onset, recurrence of the same signature, action effectiveness or cause.",
+  Limitation:"Same endpoint, EW-RESTART warning rule and source only. New lab actions may retain a bounded stop-code baseline; older actions and unavailable evidence have no baseline. Numeric equality is not a shared cause. Operator-reported actions and outcomes are unverified. Later boot observations do not establish failure onset, recurrence of the same signature, action effectiveness or cause.",
  }
  if r.SourceClass!="native"&&r.SourceClass!="synthetic"{
   out.Status="source_unavailable";return out
@@ -47,7 +50,8 @@ func makeRestartMaintenanceContext(d Device,r *RestartInvestigationReport,now ti
  if len(attempts)==0{return out}
  out.Status="retained_rule_history"
  for _,a:=range attempts{
-  item:=RestartMaintenanceAttempt{MaintenanceAttemptSummary:a,LaterBootRecords:[]uint64{}}
+  item:=RestartMaintenanceAttempt{MaintenanceAttemptSummary:a,LaterBootRecords:[]uint64{},LaterSameCode:[]RestartBaselineSignature{},Baseline:match.History[a.ActionRevision-1].RestartBaseline}
+  item.SignatureComparison,item.LaterSameCode=compareRestartActionBaseline(d,r,item.Baseline,a.ReviewedAt,now)
   // Only unambiguous boot candidates in the eligible current dossier.
   // Global unassigned markers suppress temporal comparisons entirely.
   if len(r.UnassignedRecords)==0&&(r.Status=="candidate_review"||r.Status=="repeated_unexpected_candidates"){
