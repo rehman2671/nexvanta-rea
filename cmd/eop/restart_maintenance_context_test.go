@@ -29,14 +29,17 @@ func TestRestartMaintenanceContextIntegrated(t *testing.T){
  code:=uint32(159)
  m:=unclean(2,at);m.Bugcheck=&code
  s:=&StoredReliability{ReliabilitySnapshot{id,sourceFixture,n,[]ReliabilityEvent{boot(1,at),m},false},n}
- d:=Device{ID:id,Reliability:s,MaintenanceTasks:[]MaintenanceTask{restartHistoryFixture(n,"synthetic"),restartHistoryFixture(n,"native")}}
+ syntheticTask:=restartHistoryFixture(n,"synthetic")
+ actionAt:=syntheticTask.History[2].At
+ syntheticTask.History[2].RestartBaseline=&RestartActionBaseline{SourceClass:"synthetic",CollectedAt:actionAt.Add(-time.Minute),ReceivedAt:actionAt.Add(-time.Minute),Signatures:[]RestartBaselineSignature{{Code:159,BootRecord:100,EvidenceRecords:[]uint64{101}}}}
+ d:=Device{ID:id,Reliability:s,MaintenanceTasks:[]MaintenanceTask{syntheticTask,restartHistoryFixture(n,"native")}}
  u:=makeUnifiedDiagnostics(d,n)
  r:=u.RestartInvestigation
  if r==nil||r.MaintenanceContext==nil{t.Fatal(r)}
  h:=r.MaintenanceContext
  if h.Status!="retained_rule_history"||h.TaskID!=d.MaintenanceTasks[0].ID||len(h.Attempts)!=1{t.Fatal(h)}
  a:=h.Attempts[0]
- if a.Verified||a.Outcome!="no_current_signal_unverified"||len(a.LaterBootRecords)!=1||a.LaterBootRecords[0]!=1{t.Fatal(a)}
+ if a.Verified||a.Outcome!="no_current_signal_unverified"||len(a.LaterBootRecords)!=1||a.LaterBootRecords[0]!=1||a.SignatureComparison!="later_same_numeric_code_observed"||len(a.LaterSameCode)!=1{t.Fatal(a)}
  var html bytes.Buffer
  if err:=unifiedDiagnosticTemplate.Execute(&html,u);err!=nil||!strings.Contains(html.String(),"Historical restart maintenance context")||!strings.Contains(html.String(),"no_current_signal_unverified"){t.Fatal(err)}
  d.MaintenanceTasks=d.MaintenanceTasks[1:]

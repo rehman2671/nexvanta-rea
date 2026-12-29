@@ -35,6 +35,9 @@ func TestPostgresV2DurableEvaluation(t *testing.T){
  if _,e=owner.ExecContext(ctx,"INSERT INTO nexvanta.endpoint(tenant_id,device_id) VALUES($1,$2)",tenant,id);e!=nil{t.Fatal(e)}
  n:=time.Now().UTC().Truncate(time.Microsecond)
  f:=earlyWarningFixture(n,id)
+ // Retain one known numeric code for the immutable restart baseline regression.
+ code:=uint32(159)
+ f.Reliability.Snapshot.Events[len(f.Reliability.Snapshot.Events)-1].Bugcheck=&code
  in:=storage.PostgresInbox{DB:owner}
  submit:=func(stream string,body any){
   t.Helper();b,e:=json.Marshal(body);if e!=nil{t.Fatal(e)}
