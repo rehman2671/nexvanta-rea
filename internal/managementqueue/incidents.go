@@ -75,6 +75,13 @@ func ReadIncidents(ctx context.Context,db *sql.DB,device,kind string,cursor *Inc
  tx,e:=db.BeginTx(ctx,&sql.TxOptions{Isolation:sql.LevelRepeatableRead,ReadOnly:true});if e!=nil{return IncidentPage{},errors.New("investigation unavailable")};defer tx.Rollback()
  var allowed bool;if e=tx.QueryRowContext(ctx,authorizationSQL).Scan(&allowed);e!=nil||!allowed{return IncidentPage{},errors.New("bound manager or technician login required")}
  var enabled bool;if e=tx.QueryRowContext(ctx,"SELECT enabled FROM nexvanta.endpoint WHERE tenant_id=nexvanta.session_tenant() AND device_id=$1::uuid",device).Scan(&enabled);e!=nil{return IncidentPage{},errors.New("endpoint unavailable")}
+ p,e:=readIncidentSnapshot(ctx,tx,device,kind,cursor,enabled);if e!=nil{return IncidentPage{},e}
+ if tx.Commit()!=nil{return IncidentPage{},errors.New("investigation snapshot unavailable")};return p,nil
+}
+
+// Caller must authorize endpoint and hold a read-only repeatable-read transaction.
+func readIncidentSnapshot(ctx context.Context,tx *sql.Tx,device,kind string,cursor *IncidentCursor,enabled bool)(IncidentPage,error){
+ query:=incidentSQL(kind)
  args:=[]any{device};limit:=WarningLimit
  if kind=="security"{limit=PageLimit;var source,issue any;if cursor!=nil{source,issue=cursor.Source,cursor.Issue};args=append(args,source,issue)}
  result,e:=tx.QueryContext(ctx,query,args...);if e!=nil{return IncidentPage{},errors.New("investigation unavailable")};defer result.Close()
@@ -86,6 +93,5 @@ func ReadIncidents(ctx context.Context,db *sql.DB,device,kind string,cursor *Inc
   rows=append(rows,r)
  }
  if result.Err()!=nil||result.Close()!=nil{return IncidentPage{},errors.New("investigation read failed")}
- p,e:=makeIncidentPage(device,kind,enabled,cursor,rows);if e!=nil{return IncidentPage{},e}
- if tx.Commit()!=nil{return IncidentPage{},errors.New("investigation snapshot unavailable")};return p,nil
+ return makeIncidentPage(device,kind,enabled,cursor,rows)
 }
