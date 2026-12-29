@@ -2,6 +2,8 @@ package main
 
 import (
  "time"
+
+ "eop.local/s1lab/internal/restartknowledge"
 )
 
 // RestartMaintenanceContext links retained same-rule operator assertions to
