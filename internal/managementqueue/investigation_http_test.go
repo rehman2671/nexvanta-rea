@@ -35,14 +35,15 @@ func TestInvestigationHTTPContract(t *testing.T){
   if w.Code!=tc.status||w.Header().Get("Cache-Control")!="no-store"||w.Header().Get("X-Content-Type-Options")!="nosniff"{t.Fatal(tc,w.Code,w.Body.String())}
  }
  if calls!=0||releases!=0{t.Fatal("invalid input acquired session")}
- for _,path:=range []string{base,hist}{
+ restart:=RestartReviewPath+"?device="+dev(1)+"&kind=reliability&source=native&issue=EW-RESTART"
+ for _,path:=range []string{base,hist,restart}{
   w:=httptest.NewRecorder();h.ServeHTTP(w,httptest.NewRequest("GET",path,nil))
   if w.Code!=401||strings.Contains(w.Body.String(),"private"){t.Fatal(w.Code,w.Body.String())}
  }
- if calls!=2||releases!=2{t.Fatal("resolver resources leaked",calls,releases)}
+ if calls!=3||releases!=3{t.Fatal("resolver resources leaked",calls,releases)}
 }
 func TestInvestigationHTTPDeniedDatabase(t *testing.T){
- for _,path:=range []string{IncidentsPath+"?device="+dev(1)+"&kind=reliability",HistoryPath+"?device="+dev(1)+"&kind=reliability&source=native&issue=EW-RESTART"}{
+ for _,path:=range []string{IncidentsPath+"?device="+dev(1)+"&kind=reliability",HistoryPath+"?device="+dev(1)+"&kind=reliability&source=native&issue=EW-RESTART",RestartReviewPath+"?device="+dev(1)+"&kind=reliability&source=native&issue=EW-RESTART"}{
   f:=&fixture{allowed:false}
   released:=0
   h,e:=NewInvestigationHandler(func(context.Context,*http.Request)(*sql.DB,func(),error){
