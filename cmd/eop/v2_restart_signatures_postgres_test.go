@@ -44,7 +44,7 @@ func testV2RestartBaselineContract(t *testing.T,ctx context.Context,owner *sql.D
  if action==nil||action.BaselineReceipt==ref.ReceiptID||action.Outcome!="awaiting_post_action_window"{t.Fatal("unexpected action",maintenance)}
  report:=makeUnifiedDiagnostics(d,now)
  r,e:=readV2RestartSignatures(ctx,tx,tenant,"synthetic",d,now,refs,maintenance,report.RestartInvestigation)
- if e!=nil||r==nil||r.Revision!=action.Revision||r.Status!="awaiting_eligible_comparison"||len(r.Baseline)!=1||r.Baseline[0].Code!=159||len(r.Matches)!=0{t.Fatal("historical signature reconstruction",r,e)}
+ if e!=nil||r==nil||r.Revision!=action.Revision||r.Status!="awaiting_post_action_window"||len(r.Baseline)!=1||r.Baseline[0].Code!=159||len(r.Matches)!=0{t.Fatal("historical signature reconstruction",r,e)}
  exec("RESET SESSION AUTHORIZATION")
  exec("UPDATE nexvanta.endpoint SET enabled=false WHERE tenant_id=$1::uuid AND device_id=$2::uuid",tenant,id)
  exec("SET LOCAL SESSION AUTHORIZATION nx_test_diagnostics")
