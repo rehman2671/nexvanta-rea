@@ -76,6 +76,7 @@ func TestPostgresV2ManagerLifecycle(t *testing.T){
  if ok,e:=q.Step(ctx);e!=nil || !ok{t.Fatal("worker failed",e)}
  evaluate()
  incident("awaiting_reassessment","awaiting_post_action_window")
+ t.Run("restart_baseline_contract",func(t *testing.T){testV2RestartBaselineContract(t,ctx,owner,tenant,id)})
  as("manager",func(tx *sql.Tx){
   var outcome string;var count int
   if e:=tx.QueryRowContext(ctx,"SELECT outcome FROM nexvanta.review_incident_knowledge($1,'reliability','synthetic','EW-RESTART')",id).Scan(&outcome);e!=nil || outcome!="no_recorded_eligible_observation"{t.Fatal("premature knowledge outcome",outcome,e)}
