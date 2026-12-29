@@ -30,6 +30,7 @@ type V2DiagnosticReport struct {
  Evidence []V2EvidenceReference `json:"evidence"`
  Diagnostics UnifiedDiagnosticReport `json:"diagnostics"`
  Maintenance []V2MaintenanceReassessment `json:"maintenance_reassessment"`
+ RestartSignatures *V2RestartSignatureReview `json:"restart_signature_review,omitempty"`
  EarlyWarnings EarlyWarningReport `json:"early_warnings"`
  Limitation string `json:"limitation"`
 }
@@ -136,8 +137,9 @@ func readV2Diagnostics(ctx context.Context,db *sql.DB,tenant,device,class string
  changes,e:=readV2Changes(ctx,tx,tenant,class,&d,now,refs);if e!=nil{return out,e}
  early:=makeEarlyWarningReport(d,now)
  maintenance,e:=readV2Maintenance(ctx,tx,tenant,class,d,now,early,refs);if e!=nil{return out,e}
+ restartSignatures,e:=readV2RestartSignatures(ctx,tx,tenant,class,d,now,refs,maintenance,makeUnifiedDiagnostics(d,now).RestartInvestigation);if e!=nil{return out,e}
  if e=tx.Commit();e!=nil{return out,errors.New("diagnostic snapshot unavailable")}
- out=V2DiagnosticReport{TenantID:tenant,SourceClass:class,Changes:changes,PerformanceHistory:history,Evidence:refs,Diagnostics:makeUnifiedDiagnostics(d,now),EarlyWarnings:early,Maintenance:maintenance,Limitation:"Read-only latest validated snapshot per stream and asserted source. Original collection/acceptance times preserved. Bounded same-source performance history supports conditional trend estimates; conflict or uncertain precision suppresses performance review. Adjacent inventory differences are context, not installation time or cause. Maintenance reassessment reuses S6 full observation windows; no incident or notification writes by this reader. Root cause remains unknown; missing or incomplete evidence is not health."}
+ out=V2DiagnosticReport{TenantID:tenant,SourceClass:class,Changes:changes,PerformanceHistory:history,Evidence:refs,Diagnostics:makeUnifiedDiagnostics(d,now),EarlyWarnings:early,Maintenance:maintenance,RestartSignatures:restartSignatures,Limitation:"Read-only latest validated snapshot per stream and asserted source. Original collection/acceptance times preserved. Bounded same-source performance history supports conditional trend estimates; conflict or uncertain precision suppresses performance review. Adjacent inventory differences are context, not installation time or cause. Maintenance reassessment reuses S6 full observation windows; no incident or notification writes by this reader. Root cause remains unknown; missing or incomplete evidence is not health."}
  return out,nil
 }
 
