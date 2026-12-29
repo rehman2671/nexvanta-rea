@@ -523,3 +523,8 @@ Full cumulative CI passed on e11bf927534080620158ba0ffdb3b4c784ec939c (Actions 4
 ## S6.10 integrated operations center (candidate)
 
 Admin GET /lab/operations-center and /lab/operations-center-report combine existing reliability, security, proactive warning, maintenance and AI governance summaries, with independent review lanes and drill-down navigation. No composite health score or cross-domain impact total. See docs/S6_10_IMPLEMENTATION_STATUS.md. Full cumulative CI required.
+
+
+## S8.4.6 assistant, planner and governance contracts
+
+The integration branch includes a deterministic read-only V2 issue assistant (`eop v2-issue-assistant`) plus offline minimized-planner and AI-governance contracts. The assistant uses existing schema-19 diagnostic review functions; the planner and governance packages are not connected to an external provider or durable approval transport. See `docs/S8_4_6A_ISSUE_ASSISTANT.md` through `docs/S8_4_6E_PLANNER_MATRIX_VALIDATION.md` for scope, evidence limits and validation boundaries. These capabilities do not establish root cause, verified repair or production readiness. Main is not changed by integration-branch work.
