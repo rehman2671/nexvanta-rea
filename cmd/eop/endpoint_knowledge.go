@@ -65,7 +65,7 @@ func knowledgeAttempts(t MaintenanceTask,now time.Time)([]MaintenanceAttemptSumm
 	stage:="proposed"
 	assignee:=""
 	for i,e:=range t.History {
-		if e.Revision!=i+1 || e.At.Before(prev) || e.At.After(now) || e.Actor!="lab-admin" {return []MaintenanceAttemptSummary{},false}
+		if e.Revision!=i+1 || e.At.Before(prev) || e.At.After(now) || e.Actor!="lab-admin" || !validRestartActionBaseline(e.RestartBaseline,t.Opening.Rule,t.Opening.SourceClass,e.Action,e.At) {return []MaintenanceAttemptSummary{},false}
 		prev=e.At
 		switch e.Action {
 		case "assign":
