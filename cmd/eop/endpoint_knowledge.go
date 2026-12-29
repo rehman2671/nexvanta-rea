@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"sort"
 	"time"
+
+ "eop.local/s1lab/internal/restartknowledge"
 )
 
 const knowledgePeerLimit = 10
@@ -16,6 +18,7 @@ type MaintenanceAttemptSummary struct {
 	Disposition string `json:"disposition"`
 	Outcome string `json:"outcome"`
 	Verified bool `json:"verified_resolution"`
+ Finding *restartknowledge.TechnicianFinding `json:"finding,omitempty"`
 }
 
 type KnowledgePeerSummary struct {
@@ -65,7 +68,7 @@ func knowledgeAttempts(t MaintenanceTask,now time.Time)([]MaintenanceAttemptSumm
 	stage:="proposed"
 	assignee:=""
 	for i,e:=range t.History {
-		if e.Revision!=i+1 || e.At.Before(prev) || e.At.After(now) || e.Actor!="lab-admin" || !validRestartActionBaseline(e.RestartBaseline,t.Opening.Rule,t.Opening.SourceClass,e.Action,e.At) {return []MaintenanceAttemptSummary{},false}
+		if e.Revision!=i+1 || e.At.Before(prev) || e.At.After(now) || e.Actor!="lab-admin" || !validRestartActionBaseline(e.RestartBaseline,t.Opening.Rule,t.Opening.SourceClass,e.Action,e.At) || !restartknowledge.ValidFinding(e.Finding,t.Opening.Rule,t.Opening.SourceClass,e.Action,e.At) {return []MaintenanceAttemptSummary{},false}
 		prev=e.At
 		switch e.Action {
 		case "assign":
@@ -85,7 +88,7 @@ func knowledgeAttempts(t MaintenanceTask,now time.Time)([]MaintenanceAttemptSumm
 			default:return []MaintenanceAttemptSummary{},false
 			}
 			p:=t.History[i-1]
-			out=append(out,MaintenanceAttemptSummary{ActionAt:p.At,ReviewedAt:e.At,ActionRevision:p.Revision,Disposition:p.Disposition,Outcome:e.Outcome})
+			out=append(out,MaintenanceAttemptSummary{ActionAt:p.At,ReviewedAt:e.At,ActionRevision:p.Revision,Disposition:p.Disposition,Outcome:e.Outcome,Finding:p.Finding})
 			stage="investigating"
 		default:return []MaintenanceAttemptSummary{},false
 		}
@@ -104,6 +107,8 @@ func makeEndpointKnowledge(s State,id string,now time.Time) EndpointKnowledgeRep
 	signals,coverage,_:=earlyWarningSignals(d,now)
 	if len(s.Devices)>fleetMaxDevices {r.PeerStatus="scan_limit_exceeded"}
 	type key struct{rule,source string}
+	scopeCounts:=map[key]int{}
+	for _,t:=range d.MaintenanceTasks {scopeCounts[key{t.Opening.Rule,t.Opening.SourceClass}]++}
 	peers:=map[key]*KnowledgePeerSummary{}
 	for _,t:=range d.MaintenanceTasks {if validKnowledgeTask(t,now) {peers[key{t.Opening.Rule,t.Opening.SourceClass}]=&KnowledgePeerSummary{Sample:[]string{}}}}
 	if r.PeerStatus=="available" && len(peers)>0 {
@@ -132,6 +137,7 @@ func makeEndpointKnowledge(s State,id string,now time.Time) EndpointKnowledgeRep
 		attempts,valid:=knowledgeAttempts(t,now)
 		row:=DiagnosticKnowledgeTask{TaskID:t.ID,Rule:t.Opening.Rule,SourceClass:t.Opening.SourceClass,Stage:t.Stage,CurrentSignal:maintenanceSignal(t,signals),Reassessment:"history_invalid",Attempts:attempts,HistoryStatus:"valid_retained_history",Recommendations:[]string{}}
 		if !valid {row.HistoryStatus="invalid_history";row.Recommendations=append(row.Recommendations,"Review inconsistent task history before interpreting outcomes.");r.Tasks=append(r.Tasks,row);continue}
+		if len(d.MaintenanceTasks)<=maintenanceTaskLimit&&scopeCounts[key{row.Rule,row.SourceClass}]==1{row.Feedback=makeReviewedFeedback(t,attempts,signals,now)}
 		row.Reassessment=maintenanceReassessment(d,t,signals,coverage,now)
 		if r.PeerStatus=="available" {row.Peers=peers[key{row.Rule,row.SourceClass}]}
 		persistent,inconclusive:=false,false
@@ -164,7 +170,7 @@ func (a *app) readEndpointKnowledge(w http.ResponseWriter,r *http.Request)(Endpo
 func (a *app) getEndpointKnowledge(w http.ResponseWriter,r *http.Request) {
 	if out,ok:=a.readEndpointKnowledge(w,r);ok {jsonOut(w,200,out)}
 }
-var endpointKnowledgeTemplate=template.Must(template.New("endpoint-knowledge").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Diagnostic knowledge review</title><style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:1rem;color:#172337}article{border-top:1px solid #ddd;padding:1rem 0}p{line-height:1.5}</style><a href="/lab/unified-diagnostics-report/{{.DeviceID}}">Current diagnostics</a> · <a href="/lab/maintenance-report/{{.DeviceID}}">Maintenance</a> · <a href="/lab/endpoint-knowledge/{{.DeviceID}}">JSON</a><h1>Diagnostic knowledge review</h1><p>{{.DeviceID}} · {{.AsOf}} · {{.Status}} · Peer scan {{.PeerStatus}}</p><p>{{.Limitation}}</p>{{range .Tasks}}<article><h2>{{.Rule}} · {{.SourceClass}}</h2><p>{{.TaskID}} · {{.Stage}} · Current signal {{.CurrentSignal}} · {{.Reassessment}} · {{.HistoryStatus}}</p><h3>Previous reported actions</h3>{{range .Attempts}}<p>{{.ActionAt}} · {{.Disposition}} · Reviewed {{.ReviewedAt}} · {{.Outcome}} (unverified)</p>{{else}}<p>No valid retained reviewed attempt.</p>{{end}}{{with .Peers}}<h3>Same-rule peer context</h3><p>Devices {{.Devices}} · Current {{.Current}} · Persistent attempts {{.Persistent}} · No signal unverified {{.NoSignal}} · Inconclusive {{.Inconclusive}}</p>{{end}}<h3>Review recommendations</h3><ul>{{range .Recommendations}}<li>{{.}}</li>{{end}}</ul></article>{{else}}<p>No retained maintenance task.</p>{{end}}<h2>Current investigation hypotheses</h2>{{range .Diagnostics.Hypotheses}}<p>{{.Code}} · {{.SourceClass}} · {{.ReviewPriority}} · {{.NextCheck}}</p>{{else}}<p>No supported current hypothesis; not proof of health.</p>{{end}}</html>`))
+var endpointKnowledgeTemplate=template.Must(template.New("endpoint-knowledge").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Diagnostic knowledge review</title><style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:1rem;color:#172337}article{border-top:1px solid #ddd;padding:1rem 0}p{line-height:1.5}</style><a href="/lab/unified-diagnostics-report/{{.DeviceID}}">Current diagnostics</a> · <a href="/lab/maintenance-report/{{.DeviceID}}">Maintenance</a> · <a href="/lab/endpoint-knowledge/{{.DeviceID}}">JSON</a><h1>Diagnostic knowledge review</h1><p>{{.DeviceID}} · {{.AsOf}} · {{.Status}} · Peer scan {{.PeerStatus}}</p><p>{{.Limitation}}</p>{{range .Tasks}}<article><h2>{{.Rule}} · {{.SourceClass}}</h2><p>{{.TaskID}} · {{.Stage}} · Current signal {{.CurrentSignal}} · {{.Reassessment}} · {{.HistoryStatus}}</p><h3>Previous reported actions</h3>{{range .Attempts}}<p>{{.ActionAt}} · {{.Disposition}} · Reviewed {{.ReviewedAt}} · {{.Outcome}} (unverified)</p>{{with .Finding}}<p>Operator-reported finding: {{.Kind}} · {{.Source}} {{.Stream}}{{with .CollectedAt}} · Snapshot {{.}}{{end}}{{with .SampleAt}} · Sample {{.}}{{end}}{{if .Records}} · Snapshot record sample {{.Records}}{{end}}. Unverified assertion; references are server-captured context, not proof of inspection.</p>{{end}}{{else}}<p>No valid retained reviewed attempt.</p>{{end}}{{with .Feedback}}<h3>Reviewed maintenance feedback</h3><p>{{.Status}} · Reviewed attempts {{.Reviewed}} · Follow-up checks {{.Total}}{{if .Truncated}} (display limited){{end}}</p><table><tr><th>Reported disposition</th><th>Reviewed</th><th>Persistent</th><th>No signal (unverified)</th><th>Inconclusive</th></tr>{{range .Dispositions}}<tr><td>{{.Disposition}}</td><td>{{.Reviewed}}</td><td>{{.Persistent}}</td><td>{{.QuietUnverified}}</td><td>{{.Inconclusive}}</td></tr>{{else}}<tr><td colspan="5">No reviewed attempt.</td></tr>{{end}}</table><ul>{{range .Checks}}<li>Action revision {{.Revision}} · {{.Check}}</li>{{else}}<li>No additional feedback check.</li>{{end}}</ul><p>{{.Limitation}}</p>{{end}}{{with .Peers}}<h3>Same-rule peer context</h3><p>Devices {{.Devices}} · Current {{.Current}} · Persistent attempts {{.Persistent}} · No signal unverified {{.NoSignal}} · Inconclusive {{.Inconclusive}}</p>{{end}}<h3>Review recommendations</h3><ul>{{range .Recommendations}}<li>{{.}}</li>{{end}}</ul></article>{{else}}<p>No retained maintenance task.</p>{{end}}<h2>Current investigation hypotheses</h2>{{range .Diagnostics.Hypotheses}}<p>{{.Code}} · {{.SourceClass}} · {{.ReviewPriority}} · {{.NextCheck}}</p>{{else}}<p>No supported current hypothesis; not proof of health.</p>{{end}}</html>`))
 func (a *app) endpointKnowledgePage(w http.ResponseWriter,r *http.Request) {
 	if out,ok:=a.readEndpointKnowledge(w,r);ok {w.Header().Set("Content-Type","text/html; charset=utf-8");_ = endpointKnowledgeTemplate.Execute(w,out)}
 }
