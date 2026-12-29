@@ -44,12 +44,12 @@ func readV2RestartSignatures(ctx context.Context,tx *sql.Tx,tenant,class string,
  if baseline==nil{return out,nil}
  out.Baseline=baseline.Signatures
  out.Status="awaiting_eligible_comparison"
- if action.Outcome!="signal_persists"&&action.Outcome!="no_current_signal_unverified" {out.Status=action.Outcome;return out}
+ if action.Outcome!="signal_persists"&&action.Outcome!="no_current_signal_unverified" {out.Status=action.Outcome;return out,nil}
  for _,current:=range refs{
   if current.Stream!="system"{continue}
   if current.Source!=evidenceSource("system",class)||current.ReceiptID!=action.CurrentReceipt||d.Reliability==nil||
   !d.Reliability.Snapshot.CollectedAt.Equal(current.CollectedAt)||!d.Reliability.ReceivedAt.Equal(current.AcceptedAt){return nil,errors.New("restart current receipt mismatch")}
-  if !restartknowledge.EligibleActionComparison(action.Outcome,base.ReceiptID,current.ReceiptID,at,base.CollectedAt,base.AcceptedAt,current.CollectedAt,current.AcceptedAt,now){out.Status="comparison_unavailable";return out}
+  if !restartknowledge.EligibleActionComparison(action.Outcome,base.ReceiptID,current.ReceiptID,at,base.CollectedAt,base.AcceptedAt,current.CollectedAt,current.AcceptedAt,now){out.Status="comparison_unavailable";return out,nil}
   // V2 uses the audited action time, not a fabricated review timestamp.
   out.Status,out.Matches=compareRestartActionBaseline(d,r,baseline,at,now)
   return out,nil
