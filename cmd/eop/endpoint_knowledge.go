@@ -41,6 +41,7 @@ type DiagnosticKnowledgeTask struct {
 	HistoryStatus string `json:"history_status"`
 	SignalAfterNoSignal bool `json:"signal_observed_after_unverified_no_signal"`
 	Peers *KnowledgePeerSummary `json:"peer_context,omitempty"`
+	Feedback *restartknowledge.DiagnosticFeedback `json:"review_feedback,omitempty"`
 	Recommendations []string `json:"recommendations"`
 }
 
