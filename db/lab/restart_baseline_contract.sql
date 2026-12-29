@@ -1,10 +1,10 @@
--- Optional schema-18 disposable lab contract; not a migration.
+-- Optional schema-19 disposable lab contract; not a migration.
 -- Read exactly the active, audited restart baseline. No arbitrary receipt
 -- input, history scan, tenant-user raw grant, write or schema version change.
 BEGIN;
 DO $$ BEGIN
  IF (SELECT max(version) FROM nexvanta.schema_version) IS DISTINCT FROM 19 THEN
-  RAISE EXCEPTION 'expected schema 18';
+  RAISE EXCEPTION 'expected schema 19';
  END IF;
 END $$;
 CREATE FUNCTION nexvanta.warning_restart_baseline_evidence(p_tenant uuid,p_device uuid,p_class text)
