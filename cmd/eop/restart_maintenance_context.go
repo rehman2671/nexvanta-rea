@@ -2,6 +2,8 @@ package main
 
 import (
  "time"
+
+ "eop.local/s1lab/internal/restartknowledge"
 )
 
 // RestartMaintenanceContext links retained same-rule operator assertions to
@@ -12,6 +14,7 @@ type RestartMaintenanceContext struct {
  TaskID string `json:"task_id,omitempty"`
  SourceClass string `json:"source_class"`
  Attempts []RestartMaintenanceAttempt `json:"attempts"`
+ Feedback *restartknowledge.DiagnosticFeedback `json:"review_feedback,omitempty"`
  Limitation string `json:"limitation"`
 }
 
@@ -47,6 +50,9 @@ func makeRestartMaintenanceContext(d Device,r *RestartInvestigationReport,now ti
  if !valid{out.Status="history_invalid";return out}
  out.TaskID=match.ID
  out.Status="no_reviewed_attempt"
+ var signals []EarlyWarningSignal
+ if len(attempts)>0 {signals,_,_=earlyWarningSignals(d,now)}
+ out.Feedback=makeReviewedFeedback(*match,attempts,signals,now)
  if len(attempts)==0{return out}
  out.Status="retained_rule_history"
  for _,a:=range attempts{
