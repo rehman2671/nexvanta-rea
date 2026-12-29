@@ -439,6 +439,9 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		fields = []string{"expected_revision","reason"}
 	case *MaintenanceRequest:
 		fields = []string{"expected_revision", "action", "assignee", "disposition"}
+	case *MaintenanceFindingRequest:
+		fields = []string{"expected_revision", "action", "assignee", "disposition", "finding"}
+		optional["finding"] = true
 	case *SecurityWorkflowRequest:
 		fields = []string{"expected_revision", "action", "assignee", "disposition"}
 	case *LifecycleRequest:
