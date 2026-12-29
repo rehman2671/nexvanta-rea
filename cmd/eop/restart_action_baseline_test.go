@@ -30,3 +30,18 @@ func TestRestartActionBaselineCaptureAndComparison(t *testing.T){
  if validRestartActionBaseline(saved.RestartBaseline,"EW-APP","synthetic","record_action",n)||validRestartActionBaseline(saved.RestartBaseline,"EW-RESTART","native","record_action",n)||validRestartActionBaseline(saved.RestartBaseline,"EW-RESTART","synthetic","resume",n){t.Fatal("invalid baseline accepted")}
  if status,_=compareRestartActionBaseline(d,r,nil,reviewed,now);status!="baseline_unavailable"{t.Fatal(status)}
 }
+
+func TestApplyMaintenanceRetainsRestartActionBaseline(t *testing.T){
+ n:=time.Now().UTC()
+ id,taskID:=uuid(),uuid()
+ at:=n.Add(-10*time.Minute)
+ code:=uint32(159)
+ marker:=unclean(2,at);marker.Bugcheck=&code
+ d:=Device{ID:id,Reliability:&StoredReliability{ReliabilitySnapshot{id,sourceFixture,n,[]ReliabilityEvent{boot(1,at),marker},false},n}}
+ task:=MaintenanceTask{ID:taskID,Opening:EarlyWarningSignal{Rule:"EW-RESTART",SourceClass:"synthetic"},OpenedAt:n.Add(-time.Hour),Stage:"investigating",Revision:2,Assignee:"team-1",History:[]MaintenanceEvent{{Revision:1,At:n.Add(-time.Hour),Actor:"lab-admin",Action:"assign",Assignee:"team-1"},{Revision:2,At:n.Add(-time.Minute),Actor:"lab-admin",Action:"start",Assignee:"team-1"}}}
+ s:=State{Devices:map[string]Device{id:d}}
+ next,got,status:=applyMaintenance(s,id,taskID,MaintenanceRequest{ExpectedRevision:2,Action:"record_action",Disposition:"maintenance_attempt_reported"},n)
+ if status!=200||len(got.History)!=3||got.History[2].RestartBaseline==nil||len(got.History[2].RestartBaseline.Signatures)!=1||got.History[2].RestartBaseline.Signatures[0].Code!=159{t.Fatal(status,got)}
+ if _,ok:=knowledgeAttempts(got,n);!ok{t.Fatal("retained action baseline invalidated maintenance history")}
+ if next.Devices[id].MaintenanceTasks[0].History[2].RestartBaseline==nil{t.Fatal("baseline not retained in state")}
+}
