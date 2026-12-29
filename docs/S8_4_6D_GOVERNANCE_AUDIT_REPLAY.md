@@ -1,0 +1,15 @@
+# S8.4.6d — Historical AI governance audit replay hardening
+
+Main remains S8.4.4 bb1f25876d3fb9cc1ab803420919bcca0499ed00, validated schema 18, cumulative CI 47643921715. Schema 19 peer and assistant candidate still lacks registered CI; prior workflow edit blocked by tool safety check. No workaround, new migration or provider dispatch.
+
+## Defects and correction
+
+The pure governance Validate function checked live Reserve constraints but did not independently replay the historical circuit breaker. A malformed retained audit could include an accepted reservation inside a five-minute cooldown following three failures. Older policy revisions could also contain contradictory configuration fingerprints or admissions spanning at least the 24-hour approval lifetime. These are offline state consistency defects, not observed production data leakage or provider dispatch. Replay now checks consecutive failures/cooldown at each admission, invariant fingerprint within a revision, and strictly less than 24 hours between earliest and subsequent admissions in a revision. These are necessary consistency checks, not proof of historical authorization; prior policy rows, actual approval timestamps, actor identity, authenticated tenant binding, immutable storage and atomic durable CAS remain future requirements.
+
+## Actual local validation
+
+Original governance.go reproduced byte-for-byte, Git blob 382df268ccee71d294dc12e9d0c5c2ace14df594. New historical circuit and fingerprint tests both failed on original source, passed after correction. Corrected governance.go blob 0ed4f1a773ba938d5847234323e149dc481fc955, new audit_replay_test.go blob 679c805e1d14169b0290a5426fda7740cd4763fe, existing governance_test.go blob b6cafe12debdee700acce9f81b63a2634267fa62. All three blobs matched local test sources. Go 1.23.2 Linux AMD64, isolated directory, GO111MODULE=off GOTOOLCHAIN=local go test -race -count=1 -v .: TestHistoricalCircuitReplay, TestHistoricalFingerprintConsistency, TestApprovalAndFencing, TestCircuitAndBudget all passed, package 1.023s. No full repository or PostgreSQL test; no multi-process persistence validation, no Windows runtime validation for candidate.
+
+## Blocking gate / owner handoff
+
+The repository owner or authorized workflow maintainer must review and enable the candidate's cumulative workflow in GitHub through normal authorized repository administration. Review the schema 19 migration after 0018, branch trigger for s8.4-diagnostic-assistant-lab, the existing TestPostgresV2PeerCorrelation integration (includes assistant context assertions), full Go regression including both offline packages, native Windows regression and existing 29-table restore drill. No secrets need to be shared in chat. Confirm exact candidate SHA and all three job conclusions before main promotion; investigate any failure, do not force-push or skip gates. The offline governance patch does not resolve that blocker. No production deployment, live provider integration, new agent or release gate clearance. Source of Truth v1.0-rc1 unchanged.
